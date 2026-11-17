@@ -47,7 +47,7 @@ MODEL_B_NUMERIC = MODEL_A_NUMERIC + ["review_count", "rating_average"]
 MODEL_B_CATEGORICAL = MODEL_A_CATEGORICAL
 
 
-def _prepare_features(frame: pd.DataFrame, numeric: list[str], categorical: list[str]) -> pd.DataFrame:
+def prepare_features(frame: pd.DataFrame, numeric: list[str], categorical: list[str]) -> pd.DataFrame:
     result = pd.DataFrame(index=frame.index)
     for column in numeric:
         if column == "has_video":
@@ -67,7 +67,12 @@ def _prepare_features(frame: pd.DataFrame, numeric: list[str], categorical: list
         else:
             result[column] = pd.to_numeric(frame.get(column), errors="coerce")
     for column in categorical:
-        result[column] = frame.get(column, "unknown").fillna("unknown").astype(str)
+        # frame.get returns the scalar default when the column is absent, which
+        # has no .fillna, so build the fallback Series explicitly.
+        values = frame[column] if column in frame.columns else pd.Series(
+            "unknown", index=frame.index, dtype=object
+        )
+        result[column] = values.fillna("unknown").astype(str)
     return result
 
 
@@ -150,7 +155,7 @@ def _fit_oof_configuration(
     categorical: list[str],
     config: PipelineConfig,
 ) -> tuple[pd.DataFrame, dict[str, Any], dict[str, Pipeline]]:
-    features = _prepare_features(frame, numeric, categorical)
+    features = prepare_features(frame, numeric, categorical)
     sales = pd.to_numeric(frame["quantity_sold"], errors="coerce").fillna(0).to_numpy(float)
     sold = (sales > 0).astype(int)
     groups = frame["seller_id"].fillna("unknown").astype(str)

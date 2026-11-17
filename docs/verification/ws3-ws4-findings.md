@@ -332,7 +332,7 @@ produced by this contributor alone.
 | WS3.2 LLM classification | **Blocked** — no API credential available |
 | WS3.3 new independent holdout, Cohen's kappa | **Blocked** — requires two people labelling 300 fresh products |
 | WS3.4 peer retrieval by embedding | **Done, negative** — no better than TF-IDF (ROC-AUC 0.861 vs 0.855); the ≥85% target is reachable by raising the existing similarity floor |
-| WS4.3 SHAP contributions | **Blocked** — `shap` is not installed; the what-if simulation does not need it and remains feasible |
+| WS4.3 SHAP contributions | **Blocked** — `shap` is not installed. The what-if simulation it was paired with is **done**; see the section below |
 | WS4.4 LLM content suggestions | **Blocked** — no API credential |
 | WS4.2 recommendations carrying their own numbers | **Done** - see the section below |
 | Re-importing new results into PostgreSQL | **Not started** — depends on accepting the changes above |
@@ -423,3 +423,104 @@ effect) was not implemented. "Expected effect" would require a causal estimate
 the snapshot cannot support, and the diagnosis and action parts are already
 carried by `evidence` and `action`. Implementing it as written would mean either
 inventing effect sizes or adding fields the strict backend schema rejects.
+
+---
+
+## WS4.3 - What-if scenarios, and what they revealed
+
+`ml/src/scoring/whatif.py` re-predicts the reference with one or more actionable
+features changed, using the Model A bundle that is already trained. Model A's
+feature set maps exactly onto the recommendation rules, so every rule that fires
+can be paired with a scenario: price, image count, description length, name
+length and video presence.
+
+Three guards are built in and tested:
+
+- **Only actionable features are levers.** Model B's `review_count` and
+  `rating_average` predict well, but a seller cannot set them, and offering to
+  "simulate" a higher review count invites gaming a number instead of improving
+  a listing. Requesting one raises `ValueError`.
+- **Extrapolation is flagged.** Gradient-boosted trees extrapolate as a flat
+  line, so a lever moved outside the fitted range returns
+  `within_observed_range: false` and a warning.
+- **Linked features move together.** `discount_rate` is derived from price and
+  `original_price`; changing price alone would build a vector the model never
+  saw, so a price scenario recomputes the discount exactly as
+  `ml/src/data/clean.py` does.
+
+Every scenario also carries a non-causal statement in `interpretation`, so a
+consumer cannot render the number without it. Combined scenarios additionally
+report `sum_of_separate_changes`, because the model is not additive and the sum
+of single-lever effects is not the joint effect.
+
+### What the scenarios say about our own recommendations
+
+Run over the full snapshot with the published Model A bundle
+(`j4f-20261011T181008Z`), moving each lever to its peer target:
+
+| Lever | Products | Reference rises | Falls | Median change |
+| --- | --- | --- | --- | --- |
+| `image_count` -> peer median | 18,215 | 50.6% | 45.5% | **+0.00** |
+| `description_length` -> threshold | 3,141 | 54.3% | 39.2% | **+0.02** |
+| `price` -> peer median | 20,340 | **92.0%** | 7.8% | **+2.91** |
+
+**The image recommendation has no support in this snapshot.** It is the
+highest-volume rule we ship, firing for 16,234 products, and moving a product's
+image count to its peer median is a coin flip in the model: half up, half down,
+median change zero. Independently, Spearman(`image_count`, `quantity_sold`) is
+**+0.020** over 41,576 products and **-0.007** among the 20,028 that sold
+anything. Median sales by image band is 0 units for 1-9 images and 1-2 units for
+9-30.
+
+**Price is the one lever the model responds to**, consistently and at a usable
+size - which is also the lever with a direct cost to the seller, so the
+recommendation must keep saying so rather than presenting it as free upside.
+
+### A data-quality finding that invalidates the description rule as written
+
+`description_length` is **capped at 203 characters across the entire corpus**
+(median 191). This is not a cleaning artifact: the raw source CSVs in
+`data/raw/` have the same cap, median 197-198, and sample values end in a
+literal `...`. **The source collection truncated every description at roughly
+200 characters.**
+
+Consequences:
+
+1. `description_length` cannot measure description quality. It is near-constant,
+   which is why the model barely responds to it.
+2. `improve_product_description` compares a truncated field against a truncated
+   peer median, so its threshold of `max(100, 0.7 x ~191) ~ 134` fires on
+   products whose *truncated* text happens to be short. The 3,141 products
+   receiving "write about N more characters" may already have long descriptions
+   on Tiki.
+
+This needs re-collecting the description field from the product detail endpoint
+before the rule can be trusted. **For Mai and Nhung to decide**; the rule was
+left in place rather than silently disabled, because that is a product call and
+the field is also a Model A feature, so removing it changes the model.
+
+### What a near-zero response does and does not prove
+
+It does not prove that adding images is useless. The model is correlational, so
+a real effect could be masked by confounding; `image_count` may also carry too
+little usable variance for the trees to split on. The defensible claim is
+narrower and still important: **this snapshot provides no evidence for the image
+and description recommendations, while it does for price.** Presenting all five
+recommendations as equally grounded is not supportable, and the ranking
+introduced in WS4.2 does not fix that, because it ranks by gap size, not by
+evidence strength.
+
+### Not done
+
+SHAP per-product attributions remain blocked on the missing dependency. No
+scoring output was regenerated and no database row was written; the module is
+tested and demonstrated but not yet wired into the pipeline or the API, which
+needs a contract addition and therefore Mai's review.
+
+### Incidental fix
+
+Running the real snapshot exposed a latent bug in
+`ml/src/models/reference.py:prepare_features`: for an absent categorical column,
+`frame.get(column, "unknown")` returns the scalar default, which has no
+`.fillna`, so the documented fallback raised `AttributeError` instead. Fixed and
+covered by two regression tests.

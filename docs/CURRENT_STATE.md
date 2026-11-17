@@ -107,7 +107,10 @@ Full measurements: [WS3/WS4 findings](verification/ws3-ws4-findings.md).
 
 Changed files:
 - `ml/src/scoring/intervals.py` (new), `ml/tests/test_intervals.py` (new, 12 tests)
+- `ml/src/scoring/whatif.py` (new), `ml/tests/test_whatif.py` (new, 19 tests)
 - `ml/src/scoring/status.py` - `_recommendations` now ranks and carries numbers
+- `ml/src/models/reference.py` - `prepare_features` made public; missing
+  categorical column no longer raises instead of using its documented default
 - `ml/tests/test_scoring.py` - six tests added, none altered
 - `ml/experiments/ws3_ws4/` (new, 14 scripts + README)
 - `docs/rules/data-contracts.md`, `docs/rules/repository-structure.md`
@@ -132,6 +135,16 @@ Results:
   is met only behind a 0.60 confidence gate, which leaves 24.3% of products
   unresolved. **Not adopted:** needs the embedding dependencies declared and a
   deployment decision from Mai.
+- **What-if scenarios, and two findings against our own rules.** The new module
+  re-predicts the reference with actionable features changed, refusing
+  non-actionable levers, flagging extrapolation and recomputing linked features.
+  Run over the snapshot it shows that moving `image_count` to the peer median is
+  a coin flip in the model (50.6% up, 45.5% down, median change +0.00) although
+  that rule fires for 16,234 products, while lowering price to the peer median
+  raises the reference for 92.0% of products. Separately, `description_length`
+  is capped at 203 characters **in the raw source CSVs**, so the description
+  rule and the model feature both rest on truncated text. **Both need a decision
+  from Nhung and Mai**; nothing was disabled.
 - **Recommendations are ranked and specific.** Measured over the 41,576-product
   snapshot by running the previous and current generators on identical input:
   distinct `action` strings 5 -> 11,091; the most-repeated string 16,234 -> 1,298
@@ -139,7 +152,7 @@ Results:
   object keys, rule set and recommendation count (39,362) are unchanged.
 
 Verification:
-- `python -m unittest discover -s ml/tests` - 54 tests, OK.
+- `python -m unittest discover -s ml/tests` - 73 tests, OK.
 - `npx tsx --test backend/tests/ml-sample.test.ts` - 3 tests, pass.
 - All 39,362 generated suggestions validated against the real
   `sourceProductSchema`: 0 rejected; longest `action` 174 of 255 characters. A
@@ -161,8 +174,9 @@ Unverified / not done:
   labelling 300 products.
 
 Next: push the branch and open a PR; Mai to review the data-contract ordering
-guarantee and the embedding dependency question; Như to decide the empty-status
-presentation; Huy to decide the work-queue sort.
+guarantee, the embedding dependency question and re-collecting the truncated
+description field; Nhung to decide on the unsupported image recommendation; Như
+to decide the empty-status presentation; Huy to decide the work-queue sort.
 
 ### Proportional ML Batch and Product Images - 2026-10-19
 
