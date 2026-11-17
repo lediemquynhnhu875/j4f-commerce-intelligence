@@ -207,7 +207,24 @@ Scoring emits `product_scores.summary.json` beside the CSV with all six status
 counts (including zero counts), reason/action counts, score timestamp and model
 versions. Recommendations are JSON arrays of objects containing `rule_id`, `evidence`,
 `hypothesis`, `action` and `validation_needed`; evidence arrays use finite numbers
-or JSON null. Missing model predictions do not silently become baseline estimates.
+or JSON null.
+
+**Recommendation order is meaningful (2026-11-18).** The array is sorted by the
+product's relative gap to its peer reference on the attribute each rule
+inspects, largest gap first. That is a ranking by how far the product sits from
+its comparison group, **not** by predicted sales impact, which the snapshot
+cannot support. Consumers must preserve array order: `improvement_actions` rows
+are inserted in array order and read back with `ORDER BY id`, so the ranking
+survives the import. A consumer showing only the first few recommendations is
+showing the largest measured gaps.
+
+`action` carries this product's own figures (current value, peer reference and
+the difference between them), so it differs per product rather than repeating a
+fixed sentence per rule. It remains capped at 255 characters to fit
+`improvement_actions.title`; the longest string measured over the 41,576-product
+snapshot is 174 characters. The object keys are unchanged, so the backend
+`suggestion` schema in `backend/src/server/ml-sample.ts`, which is `.strict()`,
+still accepts the payload without modification. Missing model predictions do not silently become baseline estimates.
 Baseline mode must be explicitly selected and uses `peer-baseline-v1`.
 Missing peer/model/observed-sales basis clears the primary reference and interval
 fields. Feedback-only insufficiency retains valid reference fields and may emit

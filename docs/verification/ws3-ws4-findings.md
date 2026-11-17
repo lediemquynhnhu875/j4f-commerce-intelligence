@@ -334,7 +334,7 @@ produced by this contributor alone.
 | WS3.4 peer retrieval by embedding | **Done, negative** — no better than TF-IDF (ROC-AUC 0.861 vs 0.855); the ≥85% target is reachable by raising the existing similarity floor |
 | WS4.3 SHAP contributions | **Blocked** — `shap` is not installed; the what-if simulation does not need it and remains feasible |
 | WS4.4 LLM content suggestions | **Blocked** — no API credential |
-| WS4.2 recommendations carrying their own numbers | **Not started** |
+| WS4.2 recommendations carrying their own numbers | **Done** - see the section below |
 | Re-importing new results into PostgreSQL | **Not started** — depends on accepting the changes above |
 
 No production model was retrained, no database row was written, and no existing
@@ -348,3 +348,78 @@ virtual environment only and are **not** declared in any requirements file.
 Adopting the ensemble means adding roughly 2.5 GB of dependencies plus a model
 download to the serving environment — a deployment decision for Mai, not an ML
 tuning choice. The TF-IDF-only hybrid at 71.7% needs no new dependency.
+
+---
+
+## WS4.2 - Recommendations carry their own numbers and are ranked
+
+### What was generic
+
+The `evidence` field already carried product-specific figures. The `action`
+field did not: across the 41,576-product snapshot the previous generator emitted
+**5 distinct action strings** for 39,362 recommendations, and one sentence
+("Bổ sung ảnh rõ chất liệu, kích thước và các góc sử dụng.") was the entire
+advice given to **16,234 products**. The list was also unordered, emitted in the
+fixed sequence the rules happened to be evaluated in.
+
+### The change
+
+`_recommendations` in `ml/src/scoring/status.py` now builds each action from the
+product's own figures - current value, peer reference and the difference - and
+returns the list sorted by relative gap, largest first. Measured by running the
+previous generator (loaded from git) and the current one on identical input:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Distinct `action` strings | **5** | **11,091** |
+| Products sharing the most-repeated string | 16,234 | 1,298 |
+| Recommendations emitted | 39,362 | 39,362 |
+| Longest `action` | 108 chars | 174 chars (cap 255) |
+| Products whose recommendation order changes | - | 4,148 of 27,153 |
+
+The identical recommendation count confirms no rule's firing condition moved;
+only the wording and the order changed.
+
+### Why ranking is carried by array order, not a `priority` field
+
+The backend's `suggestion` schema (`backend/src/server/ml-sample.ts:34-42`) is
+`.strict()`, so **adding any key makes the import reject every row**. This was
+confirmed, not assumed: a suggestion with an added `priority` field fails
+`sourceProductSchema`. Array order is already preserved end to end -
+`import-ml-batch.ts` inserts in array order, `improvement_actions.id` is an
+identity column, and `services/actions.ts:12` reads back with `ORDER BY id` -
+so ordering the list delivers the ranking with no schema, migration or
+validation change. All 39,362 generated suggestions pass the real schema
+unmodified, 0 rejected.
+
+### What the ranking does and does not claim
+
+The sort key is each rule's **relative gap to the peer reference** on the
+attribute it inspects: the price premium over the peer median, the image or
+description shortfall as a share of the reference, the share of well-selling
+peers that have a video, the rating deficit against the positive threshold, and
+for `untapped_potential` the reference sale probability itself. Equal gaps keep
+rule-evaluation order, so output is deterministic per row.
+
+This ranks by **how far the product sits from its comparison group**, not by
+predicted sales impact. The snapshot cannot support the latter, and
+`AGENTS.md` §3 forbids claiming it. The gaps are also not strictly commensurable
+between rules - a 50% image shortfall and a 20% price premium are different
+quantities - so the ordering is a defensible heuristic for "most anomalous
+first", not a utility ranking. Stated plainly rather than presented as a score.
+
+### Known gap, for the frontend owner
+
+`frontend/src/features/connected/actions.tsx:141` sorts the work queue by
+`updated_at` then id **descending**, which reverses the ranking on that page.
+The per-product analysis view (`evidence.tsx:55`) filters without re-sorting and
+does render the ranking correctly. A recency sort is defensible for a task
+queue, so this was left to Huy rather than changed from an ML workstream.
+
+### Not done
+
+The three-part action structure the plan proposes (diagnosis / action / expected
+effect) was not implemented. "Expected effect" would require a causal estimate
+the snapshot cannot support, and the diagnosis and action parts are already
+carried by `evidence` and `action`. Implementing it as written would mean either
+inventing effect sizes or adding fields the strict backend schema rejects.

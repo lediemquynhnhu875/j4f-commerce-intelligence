@@ -97,6 +97,73 @@ class ScoringTest(unittest.TestCase):
         video = next(item for item in evidence if item["metric"] == "has_video")
         self.assertIs(video["observed"], False)
 
+    def test_recommendations_are_ranked_by_relative_gap(self) -> None:
+        # Fixture gaps: description (210-50)/210 = 0.76, video share 0.60,
+        # images (4-2)/4 = 0.50, rating (4.0-3.0)/4.0 = 0.25, price 120/100-1 = 0.20.
+        row = self.score(product={"rating_average": 3.0})
+        order = [item["rule_id"] for item in json.loads(row["recommendations"])]
+        self.assertEqual(order, [
+            "improve_product_description",
+            "consider_product_video",
+            "add_product_images",
+            "review_quality_feedback",
+            "review_price_positioning",
+        ])
+
+    def test_ranking_follows_the_product_not_a_fixed_order(self) -> None:
+        # Close the description gap and widen the price gap; the order must move.
+        row = self.score(product={"rating_average": 3.0, "description_length": 205,
+                                  "price": 300})
+        order = [item["rule_id"] for item in json.loads(row["recommendations"])]
+        self.assertEqual(order[0], "review_price_positioning")
+        self.assertLess(order.index("consider_product_video"),
+                        order.index("improve_product_description"))
+
+    def test_untapped_potential_ranks_its_own_finding_first(self) -> None:
+        row = self.score(product={"quantity_sold": 0, "rating_average": 3.0},
+                         prediction={"sale_probability": 0.95})
+        actions = json.loads(row["recommendations"])
+        self.assertEqual(actions[0]["rule_id"], "review_visibility_and_stock")
+        self.assertIn("95%", actions[0]["evidence"])
+        self.assertIn("95%", actions[0]["action"])
+
+    def test_every_action_carries_a_number_from_this_product(self) -> None:
+        row = self.score(product={"rating_average": 3.0, "quantity_sold": 0},
+                         prediction={"sale_probability": 0.7})
+        actions = json.loads(row["recommendations"])
+        self.assertEqual(len(actions), 6)
+        for item in actions:
+            with self.subTest(rule=item["rule_id"]):
+                self.assertRegex(item["action"], r"\d",
+                                 "a generic action string carries no product evidence")
+
+    def test_action_fits_the_improvement_action_title_column(self) -> None:
+        # improvement_actions.title is varchar(255) and the backend schema caps
+        # action at 255 characters, so an over-long string fails the import.
+        row = self.score(
+            product={"rating_average": 1.2, "review_count": 123_456,
+                     "price": 999_999_999, "peer_median_price": 100_000_000,
+                     "image_count": 0, "peer_median_image_count": 987,
+                     "description_length": 0, "peer_median_description_length": 654_321,
+                     "quantity_sold": 0, "good_peer_video_known_count": 1_234},
+            prediction={"sale_probability": 0.999},
+        )
+        actions = json.loads(row["recommendations"])
+        self.assertEqual(len(actions), 6)
+        for item in actions:
+            with self.subTest(rule=item["rule_id"]):
+                self.assertLessEqual(len(item["action"]), 255)
+
+    def test_ranking_is_deterministic_for_equal_gaps(self) -> None:
+        # Image and video gaps are both 0.5 here; repeated scoring must not
+        # reorder them, because consumers read the list order as the ranking.
+        updates = {"image_count": 2, "peer_median_image_count": 4,
+                   "good_peer_video_share": 0.5}
+        first = [item["rule_id"] for item in json.loads(self.score(product=updates)["recommendations"])]
+        for _ in range(3):
+            repeat = [item["rule_id"] for item in json.loads(self.score(product=updates)["recommendations"])]
+            self.assertEqual(first, repeat)
+
     def test_no_fabricated_video_or_nonfinite_evidence(self) -> None:
         row = self.score(product={"has_video": None, "peer_median_price": np.inf})
         actions = json.loads(row["recommendations"])

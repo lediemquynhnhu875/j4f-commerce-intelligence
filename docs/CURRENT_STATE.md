@@ -1,6 +1,6 @@
 # Project State and Handoff
 
-Updated: 2026-10-19 (Asia/Saigon).
+Updated: 2026-11-18 (Asia/Saigon).
 
 ## Agreed Stack and MVP
 
@@ -98,6 +98,71 @@ session started clean, fetched remote refs and branched from `origin/main`.
 | F002/T002; F005/T001–T002; F007/T001 | Requesting contributor, Codex-assisted | set_up | Partial, unchecked | Visual implementation exists; loading/error states, wireframe artifacts and contract reviews remain |
 
 ## Latest Handoff
+
+### WS3/WS4 - Interval Fix, Taxonomy Classifier and Ranked Recommendations - 2026-11-18
+
+Owner: requesting contributor (ML workstreams), Claude-assisted.
+Branch: `feature/ml-taxonomy-and-intervals`. Not pushed, not reviewed, not merged.
+Full measurements: [WS3/WS4 findings](verification/ws3-ws4-findings.md).
+
+Changed files:
+- `ml/src/scoring/intervals.py` (new), `ml/tests/test_intervals.py` (new, 12 tests)
+- `ml/src/scoring/status.py` - `_recommendations` now ranks and carries numbers
+- `ml/tests/test_scoring.py` - six tests added, none altered
+- `ml/experiments/ws3_ws4/` (new, 14 scripts + README)
+- `docs/rules/data-contracts.md`, `docs/rules/repository-structure.md`
+
+Results:
+- **Reference interval.** The published run used one conformal radius for all
+  41,575 products, which drove the lower bound to zero for 84.9% of them, so the
+  system could not raise an underperformance flag for six products in seven. A
+  one-sided Mondrian bound over predicted-probability deciles cuts mean absolute
+  deviation from the 90% coverage target from 9.77 to 1.58 pp and raises usable
+  lower bounds from 15.1% to 23.3%.
+- **Two empty statuses are correct, not mis-tuned.** Spearman(review_count,
+  quantity_sold) = 0.815 and only 6.41% of products have >=10 reviews, so "sold
+  unusually little" and "has ten reviews" are near-exclusive by construction.
+  Lowering the threshold yields 0/0/1/1/34 products. Recommendation: keep the
+  thresholds, change the presentation. **Needs a product decision from Như; not
+  implemented.**
+- **Taxonomy.** Rule baseline is 50.3% on the 300-row holdout, with
+  `source_fallback` (one third of it) essentially random at 2.0%. Keeping rules
+  where strong and soft-voting a TF-IDF classifier with multilingual-e5
+  embeddings where weak reaches 74.7%, `source_fallback` 66.0%. The >=80% target
+  is met only behind a 0.60 confidence gate, which leaves 24.3% of products
+  unresolved. **Not adopted:** needs the embedding dependencies declared and a
+  deployment decision from Mai.
+- **Recommendations are ranked and specific.** Measured over the 41,576-product
+  snapshot by running the previous and current generators on identical input:
+  distinct `action` strings 5 -> 11,091; the most-repeated string 16,234 -> 1,298
+  products; 4,148 of 27,153 products get a different recommendation order. The
+  object keys, rule set and recommendation count (39,362) are unchanged.
+
+Verification:
+- `python -m unittest discover -s ml/tests` - 54 tests, OK.
+- `npx tsx --test backend/tests/ml-sample.test.ts` - 3 tests, pass.
+- All 39,362 generated suggestions validated against the real
+  `sourceProductSchema`: 0 rejected; longest `action` 174 of 255 characters. A
+  canary confirmed the harness rejects an invalid rule and that the `.strict()`
+  schema rejects an added key - which is why ranking is carried by array order
+  rather than a new `priority` field.
+- `ml/experiments/ws3_ws4/tax_baseline.py` re-run from its new path reproduces
+  its documented per-source figures.
+
+Unverified / not done:
+- No model retrained, no database row written, no artifact overwritten. Adopting
+  the interval fix or the classifier requires a pipeline re-score and re-import.
+- The frontend work queue (`frontend/src/features/connected/actions.tsx:141`)
+  sorts by `updated_at` then by id descending, so the new ranking is not visible
+  there; the per-product analysis view does honour it. **For Huy to decide**, as
+  a recency sort is defensible for a queue.
+- Every taxonomy design choice was compared on the same 300-row holdout, so
+  74.7% and 80.2% are optimistic. WS3.3's fresh holdout needs two people
+  labelling 300 products.
+
+Next: push the branch and open a PR; Mai to review the data-contract ordering
+guarantee and the embedding dependency question; Như to decide the empty-status
+presentation; Huy to decide the work-queue sort.
 
 ### Proportional ML Batch and Product Images - 2026-10-19
 

@@ -112,87 +112,150 @@ def _evidence(row: pd.Series) -> list[dict[str, Any]]:
     return evidence
 
 
+def _quantity(value: float) -> str:
+    """Thousands-separated integer, for amounts a seller reads as money."""
+    return f"{value:,.0f}".replace(",", ".")
+
+
+# Each rule reports how far the product sits from its peer reference on one
+# observable attribute, as a share of that reference. The scores are what the
+# ordering below is built from; see ``_recommendations``.
 def _recommendations(row: pd.Series, config: PipelineConfig) -> list[dict[str, str]]:
+    """Ranked improvement hypotheses, each carrying this product's own numbers.
+
+    Returned **most significant gap first**. The ordering is by relative
+    shortfall against the peer reference, not by predicted sales impact: the
+    snapshot cannot support a causal claim, so the list answers "where is this
+    product furthest from its comparison group" and nothing stronger.
+
+    Consumers must preserve list order. ``action`` is capped at 255 characters
+    to match ``improvement_actions.title``.
+    """
     if _boolean(row.get("peer_insufficient_data")) is not False:
         return []
     if row.get("status_reason") in {"missing_reference_prediction", "missing_observed_sales"}:
         return []
-    recommendations: list[dict[str, str]] = []
+
+    candidates: list[tuple[float, dict[str, str]]] = []
+
+    probability = _number(row.get("sale_probability"))
     if row.get("status") == "untapped_potential":
-        recommendations.append(
+        share = f"{probability:.0%}" if probability is not None else "cao"
+        candidates.append((
+            probability if probability is not None else 0.0,
             {
                 "rule_id": "review_visibility_and_stock",
-                "evidence": "Sản phẩm chưa phát sinh bán hàng nhưng có xác suất bán được tham chiếu cao.",
+                "evidence": f"Chưa phát sinh bán hàng; xác suất có bán tham chiếu là {share}.",
                 "hypothesis": "Khả năng hiển thị hoặc cách diễn đạt tên sản phẩm có thể cần rà soát.",
-                "action": "Kiểm tra từ khóa trong tên, khả năng xuất hiện khi tìm kiếm và trạng thái tồn kho.",
+                "action": (
+                    f"Kiểm tra từ khóa trong tên, khả năng xuất hiện khi tìm kiếm và tồn kho: "
+                    f"mức tham chiếu cho sản phẩm tương tự là {share} khả năng có bán, "
+                    f"nhưng sản phẩm này chưa ghi nhận đơn nào."
+                ),
                 "validation_needed": "Bổ sung dữ liệu lượt hiển thị, lượt nhấp và tồn kho để xác minh.",
-            }
-        )
+            },
+        ))
+
     price = _number(row.get("price"))
     peer_price = _number(row.get("peer_median_price"))
     if price is not None and peer_price and price > peer_price * (1 + config.price_gap_ratio):
-        recommendations.append(
+        premium = (price / peer_price) - 1
+        candidates.append((
+            premium,
             {
                 "rule_id": "review_price_positioning",
-                "evidence": f"Giá cao hơn trung vị peer {((price / peer_price) - 1):.0%}.",
+                "evidence": f"Giá cao hơn trung vị peer {premium:.0%}.",
                 "hypothesis": "Định vị giá có thể chưa phù hợp với nhóm sản phẩm tương đồng.",
-                "action": "Rà soát định vị giá và giá trị khác biệt của sản phẩm.",
+                "action": (
+                    f"Rà soát định vị giá: {_quantity(price)}đ cao hơn trung vị peer "
+                    f"({_quantity(peer_price)}đ) {premium:.0%}. Về ngang nhóm peer cần giảm "
+                    f"{_quantity(price - peer_price)}đ; nếu giữ giá, hãy nêu rõ điểm khác biệt."
+                ),
                 "validation_needed": "Theo dõi thay đổi lượt xem, chuyển đổi và doanh số sau thử nghiệm giá.",
-            }
-        )
+            },
+        ))
+
     images = _number(row.get("image_count"))
     peer_images = _number(row.get("peer_median_image_count"))
     if images is not None and peer_images is not None and images < peer_images:
-        recommendations.append(
+        missing = peer_images - images
+        candidates.append((
+            missing / peer_images if peer_images else 0.0,
             {
                 "rule_id": "add_product_images",
                 "evidence": f"Sản phẩm có {images:.0f} ảnh; trung vị peer là {peer_images:.0f}.",
                 "hypothesis": "Thông tin hình ảnh có thể chưa đủ để người mua đánh giá sản phẩm.",
-                "action": "Bổ sung ảnh rõ chất liệu, kích thước và các góc sử dụng.",
+                "action": (
+                    f"Bổ sung khoảng {missing:.0f} ảnh để đạt trung vị peer ({peer_images:.0f} ảnh, "
+                    f"hiện có {images:.0f}), ưu tiên ảnh rõ chất liệu, kích thước và các góc sử dụng."
+                ),
                 "validation_needed": "So sánh tương tác và chuyển đổi trước/sau khi bổ sung ảnh.",
-            }
-        )
+            },
+        ))
+
     peer_video_share = _number(row.get("good_peer_video_share"))
     known_video_count = _number(row.get("good_peer_video_known_count")) or 0
     no_video = _boolean(row.get("has_video")) is False
     if (no_video and peer_video_share is not None
             and known_video_count >= config.minimum_good_peer_video_count
             and peer_video_share >= config.video_peer_share_threshold):
-        recommendations.append(
+        candidates.append((
+            peer_video_share,
             {
                 "rule_id": "consider_product_video",
                 "evidence": f"Không có video; {peer_video_share:.0%} trong {known_video_count:.0f} peer bán ở nhóm trên và biết rõ trạng thái video có video.",
                 "hypothesis": "Video có thể giúp trình bày hình dáng hoặc cách sử dụng rõ hơn.",
-                "action": "Kiểm tra khả năng bổ sung video sản phẩm ngắn.",
+                "action": (
+                    f"Kiểm tra khả năng bổ sung video ngắn: {peer_video_share:.0%} trong "
+                    f"{known_video_count:.0f} peer bán ở nhóm trên có video, sản phẩm này chưa có."
+                ),
                 "validation_needed": "Theo dõi thời gian xem và chuyển đổi sau khi bổ sung video.",
-            }
-        )
+            },
+        ))
+
     description = _number(row.get("description_length"))
     peer_description = _number(row.get("peer_median_description_length"))
     description_threshold = max(100.0, (peer_description or 0) * (1 - config.description_gap_ratio))
     if description is not None and description < description_threshold:
-        recommendations.append(
+        missing = description_threshold - description
+        candidates.append((
+            missing / description_threshold,
             {
                 "rule_id": "improve_product_description",
                 "evidence": f"Mô tả dài {description:.0f} ký tự; ngưỡng tham chiếu là {description_threshold:.0f}.",
                 "hypothesis": "Mô tả có thể thiếu thông tin hỗ trợ quyết định mua.",
-                "action": "Bổ sung chất liệu, kích thước, công dụng và hướng dẫn sử dụng.",
+                "action": (
+                    f"Viết thêm khoảng {missing:.0f} ký tự để đạt ngưỡng tham chiếu "
+                    f"{description_threshold:.0f} (hiện {description:.0f}): bổ sung chất liệu, "
+                    f"kích thước, công dụng và hướng dẫn sử dụng."
+                ),
                 "validation_needed": "Rà soát nội dung với câu hỏi thường gặp và theo dõi chuyển đổi.",
-            }
-        )
+            },
+        ))
+
     rating = _number(row.get("rating_average"))
     reviews = _number(row.get("review_count")) or 0
     if rating is not None and 0 < rating < config.positive_rating_threshold and reviews >= config.minimum_review_evidence:
-        recommendations.append(
+        deficit = config.positive_rating_threshold - rating
+        candidates.append((
+            deficit / config.positive_rating_threshold,
             {
                 "rule_id": "review_quality_feedback",
                 "evidence": f"Rating {rating:.1f}/5 từ {reviews:.0f} đánh giá.",
                 "hypothesis": "Có thể tồn tại vấn đề lặp lại về chất lượng hoặc trải nghiệm sau mua.",
-                "action": "Đọc đánh giá và kiểm tra vấn đề chất lượng hoặc trải nghiệm; phân nhóm phản hồi trước khi thay đổi sản phẩm.",
+                "action": (
+                    f"Đọc đánh giá và phân nhóm phản hồi trước khi thay đổi sản phẩm: rating "
+                    f"{rating:.1f}/5 từ {reviews:.0f} đánh giá, thấp hơn ngưỡng tham chiếu "
+                    f"{config.positive_rating_threshold:.1f}/5 là {deficit:.1f} điểm."
+                ),
                 "validation_needed": "Ghi nhận tần suất từng vấn đề và theo dõi rating sau cải thiện.",
-            }
-        )
-    return recommendations
+            },
+        ))
+
+    # Stable sort: equal gaps keep the order the rules were evaluated in, so the
+    # output is deterministic for a given row.
+    ranked = sorted(candidates, key=lambda item: -item[0])
+    return [recommendation for _, recommendation in ranked]
 
 
 def _status(row: pd.Series, config: PipelineConfig) -> tuple[str, str]:
