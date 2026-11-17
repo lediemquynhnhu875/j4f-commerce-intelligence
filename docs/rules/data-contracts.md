@@ -220,7 +220,14 @@ showing the largest measured gaps.
 
 `action` carries this product's own figures (current value, peer reference and
 the difference between them), so it differs per product rather than repeating a
-fixed sentence per rule. It remains capped at 255 characters to fit
+fixed sentence per rule. **One documented exception:**
+`improve_product_description` quotes no character target, because the snapshot's
+`description` field is a preview capped near 200 characters (every value ends in
+an ellipsis), so both the product's length and the peer median are floored by
+the collection rather than by the listings. The gap still drives the rule's
+firing and its rank; only the figure is withheld from the text. A
+`description_length` at or below 5 means the source held no description at all
+and the wording says so. It remains capped at 255 characters to fit
 `improvement_actions.title`; the longest string measured over the 41,576-product
 snapshot is 174 characters. The object keys are unchanged, so the backend
 `suggestion` schema in `backend/src/server/ml-sample.ts`, which is `.strict()`,

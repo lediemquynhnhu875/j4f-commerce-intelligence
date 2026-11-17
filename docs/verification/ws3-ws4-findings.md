@@ -476,28 +476,45 @@ anything. Median sales by image band is 0 units for 1-9 images and 1-2 units for
 size - which is also the lever with a direct cost to the seller, so the
 recommendation must keep saying so rather than presenting it as free upside.
 
-### A data-quality finding that invalidates the description rule as written
+### A data-quality finding: the description field is a capped preview
 
 `description_length` is **capped at 203 characters across the entire corpus**
-(median 191). This is not a cleaning artifact: the raw source CSVs in
-`data/raw/` have the same cap, median 197-198, and sample values end in a
-literal `...`. **The source collection truncated every description at roughly
-200 characters.**
+(median 198). This is not a cleaning artifact. Measured on the raw source CSVs
+in `data/raw/`, over all 41,603 rows:
 
-Consequences:
+| Measure | Value |
+| --- | --- |
+| Values ending in a literal `...` | **41,603 = 100.0%** |
+| Length 196-203, i.e. pinned at the ceiling | 29,475 = **70.8%** |
+| Length 4-195 | 11,932 = 28.7% |
+| Value is the bare ellipsis, i.e. **no description at all** | 906 = **2.2%** |
 
-1. `description_length` cannot measure description quality. It is near-constant,
-   which is why the model barely responds to it.
-2. `improve_product_description` compares a truncated field against a truncated
-   peer median, so its threshold of `max(100, 0.7 x ~191) ~ 134` fires on
-   products whose *truncated* text happens to be short. The 3,141 products
-   receiving "write about N more characters" may already have long descriptions
-   on Tiki.
+The longest values cut mid-word (`"...hữu dụng cho bạn tr..."`). **The source
+collection stored a preview, not the description.**
 
-This needs re-collecting the description field from the product detail endpoint
-before the rule can be trusted. **For Mai and Nhung to decide**; the rule was
-left in place rather than silently disabled, because that is a product call and
-the field is also a Model A feature, so removing it changes the model.
+Consequences, which are not the same for the model and for the rule:
+
+1. **The model feature is the serious damage.** 70.8% of products share
+   essentially one value, so `description_length` is near-constant over most of
+   the corpus and the model can learn little from it. No change to wording fixes
+   this; it needs the data.
+2. **The rule's direction is right; its magnitude was wrong.** Products below
+   the threshold really do have thin or absent descriptions, 906 of them none at
+   all. What could not be supported was the quoted target: the peer median that
+   sets the threshold is floored by the same cap, so "write about N more
+   characters" named a number the data cannot justify, and reaching it would
+   still leave a poor description.
+3. **The rule under-fires rather than mis-fires.** Only 3,141 products are
+   flagged, while for the 70.8% at the ceiling the real description length is
+   simply unknown - some of them likely need the same advice and never get it.
+
+**Done (2026-11-18):** the rule keeps its firing condition and its rank, which
+rest on a real gap, and no longer quotes a character target. Where
+`description_length <= 5` the wording says the product has no description rather
+than a short one. `docs/rules/data-contracts.md` records the exception to
+"`action` carries the product's own figures", and `ml/tests/test_scoring.py`
+pins both wordings. Re-collecting the field from the product detail endpoint
+remains required for the model feature.
 
 ### What a near-zero response does and does not prove
 

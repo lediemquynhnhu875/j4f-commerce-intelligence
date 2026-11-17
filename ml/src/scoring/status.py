@@ -36,6 +36,11 @@ STATUS_REASONS_VI = {
     "peer_quality_failed": "Chưa đủ cơ sở so sánh từ nhóm sản phẩm tương đồng.",
 }
 
+# The snapshot's description field is a capped preview: every value ends in an
+# ellipsis and the shortest are the ellipsis alone, meaning no description at
+# all. Anything this short carries no text of the seller's own.
+EMPTY_DESCRIPTION_LENGTH = 5
+
 SCORING_RULES_VERSION = "rule-based-v2-good-peer-video"
 
 ANALYSIS_LIMITATION_VI = (
@@ -218,18 +223,38 @@ def _recommendations(row: pd.Series, config: PipelineConfig) -> list[dict[str, s
     description_threshold = max(100.0, (peer_description or 0) * (1 - config.description_gap_ratio))
     if description is not None and description < description_threshold:
         missing = description_threshold - description
+        # No character target is quoted. The snapshot's description field is a
+        # preview capped at about 200 characters (every value ends in an
+        # ellipsis), so both this product's length and the peer median are
+        # floored by the collection, not by the listings. The gap is real
+        # evidence that the description is thin; its size in characters is not.
+        # See docs/verification/ws3-ws4-findings.md.
+        if description <= EMPTY_DESCRIPTION_LENGTH:
+            evidence = "Sản phẩm chưa có mô tả trong dữ liệu thu được."
+            action = (
+                "Viết mô tả cho sản phẩm: chất liệu, kích thước, công dụng và "
+                "hướng dẫn sử dụng, kèm các câu hỏi người mua thường đặt."
+            )
+        else:
+            evidence = (
+                "Mô tả mỏng hơn mức tham chiếu của nhóm peer; dữ liệu nguồn "
+                "chỉ lưu được phần đầu mô tả nên chưa đo được độ dài thật."
+            )
+            action = (
+                "Bổ sung mô tả: chất liệu, kích thước, công dụng và hướng dẫn "
+                "sử dụng, kèm các câu hỏi người mua thường đặt."
+            )
         candidates.append((
             missing / description_threshold,
             {
                 "rule_id": "improve_product_description",
-                "evidence": f"Mô tả dài {description:.0f} ký tự; ngưỡng tham chiếu là {description_threshold:.0f}.",
+                "evidence": evidence,
                 "hypothesis": "Mô tả có thể thiếu thông tin hỗ trợ quyết định mua.",
-                "action": (
-                    f"Viết thêm khoảng {missing:.0f} ký tự để đạt ngưỡng tham chiếu "
-                    f"{description_threshold:.0f} (hiện {description:.0f}): bổ sung chất liệu, "
-                    f"kích thước, công dụng và hướng dẫn sử dụng."
+                "action": action,
+                "validation_needed": (
+                    "Thu lại mô tả đầy đủ từ trang chi tiết sản phẩm để đo đúng độ dài, "
+                    "rà soát nội dung với câu hỏi thường gặp và theo dõi chuyển đổi."
                 ),
-                "validation_needed": "Rà soát nội dung với câu hỏi thường gặp và theo dõi chuyển đổi.",
             },
         ))
 

@@ -127,15 +127,53 @@ class ScoringTest(unittest.TestCase):
         self.assertIn("95%", actions[0]["evidence"])
         self.assertIn("95%", actions[0]["action"])
 
+    # improve_product_description is deliberately exempt: the snapshot's
+    # description field is a preview capped near 200 characters, so the only
+    # number available for it (a character shortfall against a peer median that
+    # is capped the same way) would be misleading advice, not evidence.
+    NUMBERLESS_ACTIONS = {"improve_product_description"}
+
     def test_every_action_carries_a_number_from_this_product(self) -> None:
         row = self.score(product={"rating_average": 3.0, "quantity_sold": 0},
                          prediction={"sale_probability": 0.7})
         actions = json.loads(row["recommendations"])
         self.assertEqual(len(actions), 6)
         for item in actions:
+            if item["rule_id"] in self.NUMBERLESS_ACTIONS:
+                continue
             with self.subTest(rule=item["rule_id"]):
                 self.assertRegex(item["action"], r"\d",
                                  "a generic action string carries no product evidence")
+
+    def test_description_action_quotes_no_character_target(self) -> None:
+        # A character target derived from a capped field is advice the data
+        # cannot support: reaching it would still leave a thin description.
+        row = self.score(product={"description_length": 50})
+        item = next(action for action in json.loads(row["recommendations"])
+                    if action["rule_id"] == "improve_product_description")
+        self.assertNotRegex(item["action"], r"\d")
+        self.assertIn("ch\u1ea5t li\u1ec7u", item["action"])
+        self.assertIn("ch\u01b0a \u0111o \u0111\u01b0\u1ee3c \u0111\u1ed9 d\u00e0i th\u1eadt", item["evidence"])
+        self.assertIn("Thu l\u1ea1i m\u00f4 t\u1ea3 \u0111\u1ea7y \u0111\u1ee7", item["validation_needed"])
+
+    def test_absent_description_is_named_as_absent(self) -> None:
+        # The source writes a bare ellipsis where a product has no description,
+        # so a length of 3 means "none", not "short".
+        row = self.score(product={"description_length": 3})
+        item = next(action for action in json.loads(row["recommendations"])
+                    if action["rule_id"] == "improve_product_description")
+        self.assertIn("ch\u01b0a c\u00f3 m\u00f4 t\u1ea3", item["evidence"])
+        self.assertIn("Vi\u1ebft m\u00f4 t\u1ea3", item["action"])
+
+    def test_description_rule_still_ranks_by_the_measured_gap(self) -> None:
+        # Dropping the number from the text must not drop it from the ranking:
+        # a product with no description still outranks one merely below it.
+        empty = self.score(product={"description_length": 3})
+        thin = self.score(product={"description_length": 120})
+        position = lambda row: [item["rule_id"] for item in
+                                json.loads(row["recommendations"])].index(
+                                    "improve_product_description")
+        self.assertLessEqual(position(empty), position(thin))
 
     def test_action_fits_the_improvement_action_title_column(self) -> None:
         # improvement_actions.title is varchar(255) and the backend schema caps
