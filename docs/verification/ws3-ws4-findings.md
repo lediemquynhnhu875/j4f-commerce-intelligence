@@ -513,8 +513,89 @@ rest on a real gap, and no longer quotes a character target. Where
 `description_length <= 5` the wording says the product has no description rather
 than a short one. `docs/rules/data-contracts.md` records the exception to
 "`action` carries the product's own figures", and `ml/tests/test_scoring.py`
-pins both wordings. Re-collecting the field from the product detail endpoint
-remains required for the model feature.
+pins both wordings.
+
+### Refetching the field cannot repair the model feature
+
+`ml/src/data/fetch_descriptions.py` refetches the description from the product
+detail endpoint. It works, and it confirms the truncation directly. Measured on
+a random sample of 150 snapshot products:
+
+| Measure | Value |
+| --- | --- |
+| Recovered (`200`) | 94 = **62.7%** |
+| Delisted (`404`) | 56 = **37.3%** |
+| Median description length, snapshot | 194 |
+| Median description length, refetched | **926** |
+| Refetched longer than the snapshot | **100%** |
+| Refetched length, p75 / max | 1,630 / 2,810 |
+
+So real descriptions are roughly **five times** longer than the snapshot stores,
+and the preview hid all of that variation.
+
+**But the recoverable subset is defined by the outcome being predicted.** In the
+same sample:
+
+| Group | Products | Share with any sales |
+| --- | --- | --- |
+| Recovered | 94 | **69.1%** |
+| Delisted | 56 | **0.0%** |
+| Whole corpus, for reference | 41,576 | 48.2% |
+
+Not one delisted product had sold anything. Against a 48.2% base rate, 0 of 56
+is not chance: **Tiki delists products that do not sell.** Therefore
+"a refetched description exists" is very nearly the same variable as "this
+product sold", and adding the refetched length to Model A would leak the target
+rather than inform it. This holds however many products are refetched; it is a
+property of which ones can be, not of the sample size.
+
+**This corrects an earlier recommendation in this document and in the handoff.**
+Re-collecting the description was listed as the fix for the model feature. It is
+not. What it can do is make the recommendation honest for products that are
+still listed, where a real length is now observable.
+
+### The feature is not inert, so it should not be dropped
+
+The obvious next move was to drop `description_length` from Model A, on the
+reasoning that a near-constant feature cannot be carrying much. Measured instead
+of assumed, by refitting Model A on all 41,575 eligible products with the same
+grouped out-of-fold split:
+
+| Metric | Model A as shipped | Without `description_length` |
+| --- | --- | --- |
+| ROC-AUC | **0.7012** | 0.6781 |
+| PR-AUC | **0.6904** | 0.6689 |
+| Brier (lower is better) | **0.2187** | 0.2250 |
+| Spearman | **0.3853** | 0.3283 |
+| Conditional MAE (log1p) | **1.0126** | 1.0314 |
+
+Dropping it makes every metric worse: 0.023 of ROC-AUC and 0.057 of Spearman, a
+15% relative loss in ranking quality. **Do not drop it.**
+
+That is consistent with the truncation rather than at odds with it. The feature
+is uninformative across the 70.8% at the ceiling, but the remaining 29% - and
+especially the 906 products with no description at all - carry real signal.
+What the feature actually measures is therefore **whether a product has a
+description worth the name, not how long it is**: it cannot tell 500 characters
+from 5,000, and nothing in this snapshot can.
+
+*Limitation:* one run per configuration, same seed, no repeated-seed variance
+estimate. The direction is consistent across five independent metrics, which is
+what makes it credible rather than the size of any one gap.
+
+### Where this leaves the field
+
+| Use | Verdict |
+| --- | --- |
+| Model A feature | **Keep as shipped.** It contributes; understand it as a presence/thinness indicator, not a length. |
+| Refetching to improve the feature | **No.** Recoverability is nearly the same variable as the target. |
+| Recommendation wording | **Fixed**, above: no character target, absence named as absence. |
+| Measuring real description quality | Needs a **fresh single-point-in-time collection** of products, descriptions and sales together. |
+
+The last row is the only real repair and the only route that also escapes the
+survivorship problem, because it observes the outcome and the description at the
+same moment. It is a new collection effort and a team decision, not a patch to
+this snapshot.
 
 ### What a near-zero response does and does not prove
 

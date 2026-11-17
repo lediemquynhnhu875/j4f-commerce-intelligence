@@ -135,6 +135,22 @@ Results:
   is met only behind a 0.60 confidence gate, which leaves 24.3% of products
   unresolved. **Not adopted:** needs the embedding dependencies declared and a
   deployment decision from Mai.
+- **The description field cannot be repaired by refetching (2026-11-18).** The
+  snapshot's `description` is a preview: all 41,603 raw values end in an
+  ellipsis, 70.8% are pinned at the 196-203 character ceiling and 906 are the
+  bare ellipsis. `ml/src/data/fetch_descriptions.py` refetches the real field
+  and confirms it: on 150 random products the median goes from 194 to **926**
+  characters, 100% longer. But only 62.7% can be recovered, and of the 37.3%
+  delisted, **0% had any sales** against a 48.2% corpus base rate - Tiki delists
+  products that do not sell. So "a refetched description exists" is nearly the
+  same variable as "this product sold", and feeding the refetched length to
+  Model A would leak the target. **This corrects the earlier entry that listed
+  re-collection as the fix for the model feature.** Dropping the feature was
+  measured rather than assumed and is also wrong: refitting Model A without it
+  costs 0.023 ROC-AUC and 0.057 Spearman, so it stays as shipped, understood as
+  a "has a real description" indicator rather than a length. The recommendation
+  wording was fixed instead. A fresh single-point-in-time collection is the only
+  real repair.
 - **What-if scenarios, and two findings against our own rules.** The new module
   re-predicts the reference with actionable features changed, refusing
   non-actionable levers, flagging extrapolation and recomputing linked features.
@@ -174,9 +190,11 @@ Unverified / not done:
   labelling 300 products.
 
 Next: push the branch and open a PR; Mai to review the data-contract ordering
-guarantee, the embedding dependency question and re-collecting the truncated
-description field; Nhung to decide on the unsupported image recommendation; Như
-to decide the empty-status presentation; Huy to decide the work-queue sort.
+guarantee and the embedding dependency question; Nhung to decide on the
+unsupported image recommendation and on `description_length`'s place in Model A;
+Như to decide the empty-status presentation; Huy to decide the work-queue sort.
+A fresh single-point-in-time collection is the only repair for the description
+feature and is a team decision, not a task on this branch.
 
 ### Proportional ML Batch and Product Images - 2026-10-19
 
