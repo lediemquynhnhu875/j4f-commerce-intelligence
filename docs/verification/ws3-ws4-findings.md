@@ -5,6 +5,9 @@ Branch: `feature/ml-taxonomy-and-intervals`.
 Scope: the two workstreams assigned to this contributor — taxonomy and peer
 quality (WS3), reference intervals and recommendation value (WS4).
 
+Revised the same day to add the embedding results (WS3.2 classifier, WS3.4 peer
+retrieval), which the first pass recorded as blocked on a missing dependency.
+
 Inputs are the completed v2 run in the separate AISC checkout
 (`data/processed/taxonomy_v2_run/`) and the independent review queues in
 `AISC 2026/data/processed/review_queues/`. Nothing was retrained; the stored
@@ -190,10 +193,12 @@ insufficient basis:
 | 0.50 | 89.7% | 77.0% |
 | 0.60 | 86.3% | **78.8%** |
 
-### Target not met
+### TF-IDF alone misses the target
 
-The workstream target was ≥80% on the holdout. The measured result is **71.7%
-overall**, or **78.8% on the 86% of products the gate keeps**. Merging rare
+The workstream target was ≥80% on the holdout. With TF-IDF features the
+measured result is **71.7% overall**, or **78.8% on the 86% of products the gate
+keeps**. Adding embeddings closes part of the remaining gap — see the two
+sections below. Merging rare
 labels (the WS3.1 lever) was tested and does not help: with the planned `<50
 products` threshold only 6 of 67 labels merge, and accuracy moves from 71.7% to
 71.3%, because labels that are rare in the corpus are also rare in the holdout.
@@ -203,13 +208,119 @@ distinctions that are currently meaningful to the product (`sandal nữ` versus
 `sandal`). That is a product decision, not a tuning choice, and it needs the
 one-page labelling guide the plan calls for before it can be evaluated honestly.
 
-### Methodological caveat
+### Embeddings: measured, not blocked
 
-The routing decision — which sources to hand to the classifier — was made by
-comparing per-source accuracy on the holdout. That is four decisions informed by
-300 samples, so the 71.7% figure is mildly optimistic as an estimate of
-performance on unseen data. Model selection within the classifier used
-cross-validation on the training data only.
+`torch 2.15.0`, `sentence-transformers 6.3.0` and `transformers 5.23.0` were
+installed into the AISC checkout's virtual environment, so the two items the
+first pass recorded as blocked on a missing dependency are now measured.
+Model: `intfloat/multilingual-e5-small`, 384 dimensions, 36,213 training texts
+embedded in 70 seconds on MPS.
+
+Standalone, the embedding classifier is slightly stronger than TF-IDF overall
+but the two are **complementary by source**, which is what makes combining them
+worthwhile:
+
+| Source | Rows | Rule | TF-IDF + LinearSVC | Embedding + LogReg |
+| --- | --- | --- | --- | --- |
+| `name_rule` | 85 | 80.0% | 74.1% | 74.1% |
+| `name_priority_rule` | 39 | 79.5% | 79.5% | 76.9% |
+| `category_rule` | 76 | 65.8% | 72.4% | **77.6%** |
+| `source_fallback` | 100 | 2.0% | **64.0%** | 58.0% |
+| **Overall** | 300 | 50.3% | 71.0% | **70.0%** |
+
+Character n-grams win where the label is carried by a literal token in the
+source filename; sentence embeddings win where it has to be inferred from the
+meaning of the name and category text.
+
+### Soft-vote ensemble — the best measured configuration
+
+Averaging the two classifiers' calibrated probabilities (equal weights) and
+keeping the strong rules where they are strong:
+
+| Configuration | Holdout overall |
+| --- | --- |
+| Rule baseline | 50.3% |
+| TF-IDF hybrid | 71.7% |
+| Embedding hybrid | 72.0% |
+| Soft vote 50/50, classifier everywhere | 73.7% |
+| **Soft vote 50/50 + rule routing** | **74.7%** |
+
+Per source, with the ensemble routed: `name_rule` 80.0%, `name_priority_rule`
+79.5%, `category_rule` 77.6%, `source_fallback` **66.0%** (from 2.0%).
+Weighting the embedding at 0.3 or 0.7 instead of 0.5 gives 72.7% and 73.3%, so
+the equal weight is not a tuned edge case.
+
+With a confidence gate on the classifier-handled portion:
+
+| Confidence threshold | Products kept | Accuracy on kept |
+| --- | --- | --- |
+| none | 100.0% | 74.7% |
+| 0.40 | 90.0% | 79.3% |
+| 0.50 | 84.3% | 79.8% |
+| 0.60 | 75.7% | **80.2%** |
+
+**The ≥80% target is reached only at 0.60, which leaves 24.3% of products
+`unresolved`.** Whether that trade is acceptable is a product decision: an
+unresolved type raises no alert, which is the same honest-silence behaviour the
+system already uses for insufficient data, but it does reduce coverage of the
+catalog.
+
+---
+
+## WS3.4 — Embedding peer retrieval does not beat TF-IDF
+
+Evaluated on the 250 already-reviewed peer pairs (194 relevant / 56 not), so no
+new labelling was required. The question asked is whether each method's
+similarity separates relevant from irrelevant pairs:
+
+| Method | ROC-AUC |
+| --- | --- |
+| TF-IDF (current pipeline) | 0.855 |
+| Embedding `multilingual-e5-small` | 0.861 |
+
+A 0.006 difference. Mean similarity for relevant / irrelevant pairs is
+0.388 / 0.136 for TF-IDF against 0.926 / 0.884 for the embedding: the embedding
+scores are compressed into a narrow high band, which is why the better AUC does
+not translate into a better operating point.
+
+The useful finding is that the workstream's ≥85% peer-relevance target is
+**already reachable with the existing TF-IDF retriever** by raising the
+similarity floor:
+
+| Weakest pairs dropped | Pairs kept | Relevance |
+| --- | --- | --- |
+| 0% (current) | 100% | 77.6% |
+| **20%** | 80% | **86.5%** |
+| 30% | 70% | 92.6% |
+
+That is a change to `minimum_mean_peer_similarity` in `ml/config/pipeline.yml`,
+not a new model. Relevance by the bands the pipeline already reports: high
+95.0%, medium 78.3%, low 57.8%, which is consistent with dropping the low band.
+
+**Limit of this evidence.** It only scores pairs TF-IDF already retrieved. An
+embedding retriever might surface relevant peers TF-IDF never proposed, and
+these 250 pairs cannot detect that. Settling it needs a fresh review queue built
+from embedding candidates.
+
+---
+
+## Methodological caveat, restated more strongly
+
+Every design choice above was compared on the **same 300-row holdout**: which
+sources to hand to the classifier (4 decisions), which classifier, the ensemble
+weight, and the confidence threshold. Model fitting itself used only the
+training data, and the holdout's human labels were never fed back into the rules
+or the training set, so there is no label leakage. But selection pressure on a
+300-row set is real: **74.7% and 80.2% are optimistic as estimates of
+performance on unseen products**, and the gap grows with the number of choices
+made this way.
+
+Do not present either figure to judges as the system's accuracy. The honest
+claim is the direction and size of the improvement — `source_fallback` moving
+from 2.0% to 66.0% is far too large to be selection noise on 100 samples —
+together with the statement that a clean estimate awaits WS3.3's fresh holdout.
+That holdout requires two people labelling 300 new products and cannot be
+produced by this contributor alone.
 
 ---
 
@@ -217,14 +328,23 @@ cross-validation on the training data only.
 
 | Item | Status |
 | --- | --- |
-| WS3.2 embeddings (PhoBERT / multilingual-e5) | **Blocked** — `torch` and `sentence_transformers` are not installed in the project environment |
+| WS3.2 embeddings (multilingual-e5) | **Done** — measured above; best configuration 74.7%, or 80.2% on the 75.7% the confidence gate keeps |
 | WS3.2 LLM classification | **Blocked** — no API credential available |
 | WS3.3 new independent holdout, Cohen's kappa | **Blocked** — requires two people labelling 300 fresh products |
-| WS3.4 peer retrieval by embedding | **Blocked** — same missing dependency |
+| WS3.4 peer retrieval by embedding | **Done, negative** — no better than TF-IDF (ROC-AUC 0.861 vs 0.855); the ≥85% target is reachable by raising the existing similarity floor |
 | WS4.3 SHAP contributions | **Blocked** — `shap` is not installed; the what-if simulation does not need it and remains feasible |
 | WS4.4 LLM content suggestions | **Blocked** — no API credential |
 | WS4.2 recommendations carrying their own numbers | **Not started** |
 | Re-importing new results into PostgreSQL | **Not started** — depends on accepting the changes above |
 
-No model was retrained, no database row was written, and no existing artifact was
-overwritten during this work.
+No production model was retrained, no database row was written, and no existing
+artifact was overwritten during this work. The classifier experiments wrote only
+to the gitignored `tmp/ws/` scratch directory; adopting any of them requires a
+pipeline change, a re-score and a re-import, none of which were performed.
+
+**Dependency note.** The embedding results depend on `torch`,
+`sentence-transformers` and `transformers`, which are installed in a local
+virtual environment only and are **not** declared in any requirements file.
+Adopting the ensemble means adding roughly 2.5 GB of dependencies plus a model
+download to the serving environment — a deployment decision for Mai, not an ML
+tuning choice. The TF-IDF-only hybrid at 71.7% needs no new dependency.

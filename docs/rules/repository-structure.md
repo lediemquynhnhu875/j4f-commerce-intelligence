@@ -43,6 +43,10 @@
 ## `ml/` - Nhung
 
 - `notebooks/`: numbered exploration notebooks; no production logic.
+- `experiments/<workstream>/`: throwaway measurement scripts kept for
+  reproducibility of documented findings; no production logic, not imported
+  by `src/`. Each directory carries a README stating its inputs and what each
+  script measured.
 - `src/data/`: merge, validation, and cleaning steps.
 - `src/taxonomy/`: product-type assignment.
 - `src/peers/`: comparable-product retrieval.
