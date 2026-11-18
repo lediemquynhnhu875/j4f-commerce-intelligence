@@ -28,6 +28,15 @@ class PipelineConfig:
     description_gap_ratio: float = 0.30
     video_peer_share_threshold: float = 0.40
     minimum_good_peer_video_count: int = 5
+    # Taxonomy text classifier. Replaces the rule label only on the sources the
+    # rules handle badly; see ml/src/taxonomy/classifier.py.
+    taxonomy_classifier_enabled: bool = True
+    taxonomy_classifier_minimum_examples: int = 3
+    # A margin gate above 0 sends low-confidence products to `unknown`. Off by
+    # default: the margin is not a calibrated probability, so no threshold
+    # measured on probabilities carries over to it.
+    taxonomy_classifier_minimum_margin: float = 0.0
+    taxonomy_holdout_file: str = ""
 
 
 def load_config(path: str | Path | None = None) -> PipelineConfig:

@@ -16,6 +16,10 @@ from ml.src.models.reference import train_reference_models
 from ml.src.peers.build import build_peer_features
 from ml.src.peers.build import add_peer_action_features
 from ml.src.scoring.status import STATUS_LABELS_VI, score_products
+from ml.src.taxonomy.classifier import (
+    TaxonomyClassifier,
+    reclassification_summary,
+)
 from ml.src.taxonomy.rules import (
     assign_product_types,
     create_review_sample,
@@ -37,6 +41,62 @@ def _read_csv(path: Path) -> pd.DataFrame:
     return pd.read_csv(path, low_memory=False)
 
 
+def _holdout_product_ids(config: PipelineConfig) -> set[str]:
+    """Product ids to keep out of classifier training.
+
+    The holdout's human labels are never read here. Training on a holdout
+    product's *rule* label would still make the holdout dependent on the model
+    and spoil it as an independent measure, which `AGENTS.md` section 3 exists
+    to prevent.
+    """
+    if not config.taxonomy_holdout_file:
+        return set()
+    path = Path(config.taxonomy_holdout_file)
+    if not path.exists():
+        raise FileNotFoundError(f"taxonomy_holdout_file does not exist: {path}")
+    frame = pd.read_csv(path, encoding="utf-8-sig", usecols=["product_id"])
+    return set(frame["product_id"].astype(str))
+
+
+def _apply_taxonomy_classifier(
+    products: pd.DataFrame, processed_dir: Path, config: PipelineConfig
+) -> dict:
+    """Reclassify the weak taxonomy sources, or return {} when disabled."""
+    if not config.taxonomy_classifier_enabled:
+        return {}
+    classifier = TaxonomyClassifier(
+        minimum_examples=config.taxonomy_classifier_minimum_examples,
+        random_state=config.random_state,
+    )
+    try:
+        classifier.fit(products, exclude_product_ids=_holdout_product_ids(config))
+    except ValueError as error:
+        # Too little supervision to fit. The rule labels stand, which is the
+        # honest fallback: a half-trained classifier would be worse than rules.
+        return {"skipped": str(error)}
+    reclassified = classifier.apply(
+        products, minimum_margin=config.taxonomy_classifier_minimum_margin
+    )
+    summary = reclassification_summary(products, reclassified)
+    summary["manifest"] = classifier.manifest()
+    if not config.taxonomy_holdout_file:
+        # Loud rather than silent: with no holdout file configured, holdout
+        # products trained the model, so the holdout no longer measures it
+        # independently. The run report has to say so.
+        summary["holdout_protection"] = (
+            "NONE - taxonomy_holdout_file is unset, so holdout products were "
+            "used as training supervision and the holdout is no longer an "
+            "independent measure of this classifier"
+        )
+    else:
+        summary["holdout_protection"] = config.taxonomy_holdout_file
+    summary["_products"] = reclassified
+    with (processed_dir / "taxonomy_classifier.json").open("w", encoding="utf-8") as stream:
+        json.dump({key: value for key, value in summary.items() if key != "_products"},
+                  stream, ensure_ascii=False, indent=2)
+    return summary
+
+
 def prepare(
     raw_dir: Path,
     processed_dir: Path,
@@ -45,6 +105,9 @@ def prepare(
 ) -> pd.DataFrame:
     products, report = clean_products(raw_dir, processed_dir)
     products = assign_product_types(products, taxonomy_path)
+    classifier_summary = _apply_taxonomy_classifier(products, processed_dir, config)
+    if classifier_summary:
+        products = classifier_summary.pop("_products")
     products.to_csv(processed_dir / "clean_products.csv", index=False)
     review_path = processed_dir / "taxonomy_review_sample.csv"
     review_sample = create_review_sample(
@@ -76,6 +139,8 @@ def prepare(
             str(key): int(value) for key, value in products["product_type"].value_counts().items()
         },
     }
+    if classifier_summary:
+        taxonomy_summary["text_classifier"] = classifier_summary
     with (processed_dir / "taxonomy_summary.json").open("w", encoding="utf-8") as stream:
         json.dump(taxonomy_summary, stream, ensure_ascii=False, indent=2)
     print(
