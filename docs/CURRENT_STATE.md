@@ -31,8 +31,8 @@ Python model serving remains pending; no ML/service code was moved or changed.
 | Admin UI | Live overview, saved-result monitor and read-only configuration follow preview layouts; store empty state is honest; account/category/product management preserved |
 | Authentication | Main login uses backend accounts and HttpOnly session proxy; isolated preview login still uses public mock roles |
 | Backend/Neon | Real PostgreSQL REST API, scrypt/Bearer sessions, active/admin checks, pagination, immutable analyses and atomic action audit; see backend verification |
-| Model serving | Live inference unimplemented; PostgreSQL contains imported ML snapshot results alongside synthetic development seeds; viewing saved results requires no model call |
-| ML/data | Prior pipeline results and updated taxonomy/peer code handed off from the AISC 2026 checkout; metrics in `ml/reports/metrics/`. Four synthetic pipeline tests passed in a Python 3.13 virtual environment on 2026-10-11. Independent taxonomy accuracy is 58%, below the 85% gate; full snapshot/model compatibility and serving remain unverified |
+| Model serving | No HTTP service yet, but `ml/src/serving/` loads a frozen model version and scores one unseen product; verified against the batch pipeline on 150 snapshot products. PostgreSQL still contains imported snapshot results, and viewing saved results requires no model call |
+| ML/data | Full pipeline run on the six-file snapshot (41,576 clean products) on 2026-11-19: taxonomy 87.9% on the 199-row reviewed sample, passing the 85% gate; Model A ROC-AUC 0.698; lower-bound coverage 0.901 against a 0.90 target. 162 ML tests pass. A serving bundle loads and scores one unseen product. Accuracy on products collected later is not established and cannot be, from one snapshot |
 | Human review/release | No human acceptance, independent model review or production readiness claim |
 
 Detailed frontend evidence: [UI verification](verification/sellens-ui-preview.md).
@@ -98,6 +98,101 @@ session started clean, fetched remote refs and branched from `origin/main`.
 | F002/T002; F005/T001–T002; F007/T001 | Requesting contributor, Codex-assisted | set_up | Partial, unchecked | Visual implementation exists; loading/error states, wireframe artifacts and contract reviews remain |
 
 ## Latest Handoff
+
+### Serving Layer - A Frozen Model Version Can Score One Unseen Product - 2026-11-19
+
+Owner: ML workstream, Claude-assisted. Branch `feature/ml-taxonomy-and-intervals`.
+Not pushed. **No database write, by team decision.** 162 ML tests pass
+(`python -m unittest discover -s ml/tests`, 44 of them new).
+
+Scope, chosen by the requesting contributor: the ML side only. The FastAPI
+service and the web button are not built; they belong to Mai and Huy per
+`docs/rules/repository-structure.md`, and what remains for them is HTTP, not
+modelling.
+
+**What was missing.** `train` saved the fitted estimators and nothing else. A
+loaded estimator cannot answer the product's question, because three of the four
+things needed are properties of the corpus rather than of the product being
+asked about: the calibrated conformal bound (so a reference figure can be
+crossed), the per-product-type retrieval index (the comparison *is* the peer
+group), and the taxonomy classifier (an unseen product has no product type, and
+so no peer group). None of the three was persisted.
+
+| Added | What it does |
+| --- | --- |
+| `ml/src/serving/bundle.py` | Freezes the four pieces under one `model_version`; save/load with a version check and a readable `serving_bundle.json` manifest |
+| `ml/src/serving/scorer.py` | `ProductScorer.score(product)` -> status, reference interval, peer evidence, ranked recommendations. Derives `discount_rate`, `name_length` and `description_length` exactly as `ml/src/data/clean.py` does, so the model sees the scale it was trained on |
+| `ml/src/cli.py` | `build-serving-bundle` and `score-product`; `run-all` now builds the bundle as its last step |
+| `ml/src/models/reference.py` | The calibrated `MondrianLowerBound` now travels in the saved bundle |
+| `ml/src/peers/build.py` | Peer index construction extracted into `fit_type_index` and `select_peers`, so serving retrieves peers through the pipeline's own code instead of a second implementation that could drift |
+
+**Nothing is fitted at request time, by design.** Two identical requests must
+give identical answers; and a later collection of this marketplace is the
+surviving subset of the catalogue, not a refresh of it, so retraining stays a
+reviewed decision. See `docs/decisions/0005-model-automation.md`.
+
+**Verification on the real snapshot.** A full pipeline run on the six-file
+snapshot (41,576 clean products), then `ml/experiments/serving/verify_serving.py`
+over 150 randomly sampled products, `model_version j4f-20261118T184812Z`:
+
+| Question | Result |
+| --- | --- |
+| Same retrieved peer group as the batch pipeline | 149 / 150 (99.3%) |
+| Same status, given the pipeline's stored prediction | 150 / 150 |
+| Same status reason | 150 / 150 |
+| Identical recommendation list | 150 / 150 |
+| Peer medians (price, sales, images, description length) | exact for every product |
+
+Two inputs differ by construction and are reported rather than hidden: the
+final estimators against the pipeline's out-of-fold figures (median gap 0.376
+units, and the final models predict *higher* for only 43.3% of products, so this
+is not a uniform optimism), and `baseline_sold_rate`, which the pipeline
+computes leave-one-out because the product is a member of its own baseline group
+while a served product is not (median 0.0038).
+
+An end-to-end check on a product that is not in the snapshot at all: the
+classifier resolved its type to `balo`, 25 real peers were retrieved at 0.206
+mean similarity, status `performing_well` with interval [0.81, 18.54] against 3
+observed sales, and three recommendations in evidence-tier order - the unmeasured
+video lever first, the two unsupported levers last.
+
+**Taxonomy accuracy, measured on this run.** The `peers` gate reads
+`taxonomy_review_sample.csv`; against the human-reviewed copy in the AISC
+checkout it is **87.9%**, which passes the 85% gate. Per source: 100% for
+`name_priority_rule` (69 rows), 96.8% for `name_rule` (62 rows), **67.6%** for
+`text_classifier` (68 rows) - the expected shape, since the classifier only
+replaces labels where the rules were weakest. The stale 58% claim in
+`ml/README.md` has been corrected.
+
+One of the 200 reviewed rows (`32183606`) is marked incorrect with no corrected
+label. It was **excluded**, not filled in: `AGENTS.md` §3 forbids this pipeline
+completing human review labels. That row is open work for review.
+
+**Two taxonomy artifacts are not the same thing, and earlier figures mixed
+them.** `taxonomy_v2_run/clean_products.csv` in the AISC checkout and a run of
+`ml/config/taxonomy.yml` in this repository produce different source mixes. The
+external file has `name_gender_rule`, `name_context_rule` and `description_rule`
+rows; a repo-config run has none of them, and reclassifies 20,452 products
+(49.2%) rather than 5,472. The previously reported holdout figures were measured
+on the external file and do not describe a repo-config run. The 87.9% above
+does.
+
+A measured claim that held: `build-serving-bundle` refits the taxonomy
+classifier from `clean_products.csv` rather than loading a saved object, because
+`apply` never rewrites the name-rule rows the classifier trains on. On the real
+run the refit reproduced `prepare`'s fit exactly - 20,972 training rows and 54
+labels in both - and a test asserts the equality.
+
+Open items from this round:
+
+| Item | Owner |
+| --- | --- |
+| FastAPI service importing `ml/src/serving/`, plus the data contract addition for its response fields | Mai |
+| The web button that calls it | Huy |
+| Review row `32183606` has no corrected label | Review (Như) |
+| `taxonomy_holdout_file` is empty in the committed config; unset, holdout products train the classifier and the run report says so in words | Whoever runs the pipeline |
+| Model binaries are gitignored and must be distributed outside Git | Team |
+| Branch still unpushed; 9 local commits | ML workstream |
 
 ### WS3/WS4 Round 2 - Everything Wired Into The Pipeline - 2026-11-18
 

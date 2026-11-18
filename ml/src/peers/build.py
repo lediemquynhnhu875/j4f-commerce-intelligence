@@ -159,6 +159,79 @@ def _peer_record(
     return record
 
 
+def peer_text(products: pd.DataFrame) -> pd.Series:
+    """The field peers are retrieved on: product name plus description."""
+    return (
+        products["product_name"].fillna("").astype(str)
+        + " "
+        + products["description"].fillna("").astype(str)
+    ).str.strip()
+
+
+def fit_type_index(group_text: pd.Series, config: PipelineConfig):
+    """TF-IDF vectorizer and matrix for one product type, or None if unusable.
+
+    Factored out of ``build_peer_features`` so a saved serving bundle retrieves
+    peers through exactly this code rather than a second implementation that
+    could drift from it.
+    """
+    if not group_text.str.replace(r"\W+", "", regex=True).ne("").any():
+        return None
+    vectorizer = TfidfVectorizer(
+        lowercase=True,
+        strip_accents=None,
+        ngram_range=(1, 2),
+        min_df=min(config.text_min_document_frequency, len(group_text)),
+        max_features=config.text_max_features,
+        sublinear_tf=True,
+    )
+    try:
+        matrix = vectorizer.fit_transform(group_text)
+    except ValueError:
+        return None
+    return vectorizer, matrix
+
+
+def select_peers(
+    candidates,
+    positions: np.ndarray,
+    seller_ids: np.ndarray,
+    query_seller_id: str,
+    config: PipelineConfig,
+    exclude_position: int | None = None,
+    exclude_product_id: str | None = None,
+    product_ids: np.ndarray | None = None,
+) -> tuple[list[int], list[float]]:
+    """Walk ranked candidates and keep the first ``peer_count`` eligible ones.
+
+    ``candidates`` yields ``(distance, local_position)`` pairs already ordered
+    by distance. ``exclude_position`` drops the query itself when it is a member
+    of the index; ``exclude_product_id`` does the same for a query scored from
+    outside the index that nonetheless appears in it.
+    """
+    selected_positions: list[int] = []
+    selected_similarities: list[float] = []
+    for distance, peer_local_position in candidates:
+        peer_global_position = int(positions[peer_local_position])
+        if exclude_position is not None and peer_global_position == exclude_position:
+            continue
+        if (
+            exclude_product_id is not None
+            and product_ids is not None
+            and str(product_ids[peer_global_position]) == str(exclude_product_id)
+        ):
+            continue
+        if config.exclude_same_seller_from_peers:
+            peer_seller = seller_ids[peer_global_position]
+            if query_seller_id and query_seller_id != "unknown" and peer_seller == query_seller_id:
+                continue
+        selected_positions.append(peer_global_position)
+        selected_similarities.append(max(0.0, 1.0 - float(distance)))
+        if len(selected_positions) == config.peer_count:
+            break
+    return selected_positions, selected_similarities
+
+
 def build_peer_features(products: pd.DataFrame, config: PipelineConfig) -> pd.DataFrame:
     required = {"product_id", "product_type", "product_name", "description", "seller_id"}
     missing = sorted(required - set(products.columns))
@@ -177,11 +250,7 @@ def build_peer_features(products: pd.DataFrame, config: PipelineConfig) -> pd.Da
         .map({True: 1.0, False: 0.0, "True": 1.0, "False": 0.0, "true": 1.0, "false": 0.0})
         .to_numpy(float)
     )
-    text = (
-        result["product_name"].fillna("").astype(str)
-        + " "
-        + result["description"].fillna("").astype(str)
-    ).str.strip()
+    text = peer_text(result)
 
     valid_for_model = result.get("valid_for_model", pd.Series(True, index=result.index))
     if valid_for_model.dtype == object:
@@ -196,43 +265,24 @@ def build_peer_features(products: pd.DataFrame, config: PipelineConfig) -> pd.Da
         if product_type == "unknown" or len(positions) < 2:
             continue
         group_text = text.iloc[positions]
-        if not group_text.str.replace(r"\W+", "", regex=True).ne("").any():
+        index = fit_type_index(group_text, config)
+        if index is None:
             continue
-        vectorizer = TfidfVectorizer(
-            lowercase=True,
-            strip_accents=None,
-            ngram_range=(1, 2),
-            min_df=min(config.text_min_document_frequency, len(positions)),
-            max_features=config.text_max_features,
-            sublinear_tf=True,
-        )
-        try:
-            matrix = vectorizer.fit_transform(group_text)
-        except ValueError:
-            continue
+        vectorizer, matrix = index
         candidate_count = min(len(positions), max(config.peer_count + 1, config.peer_count * 4))
         neighbors = NearestNeighbors(metric="cosine", algorithm="brute", n_neighbors=candidate_count)
         neighbors.fit(matrix)
         distances, local_neighbors = neighbors.kneighbors(matrix, return_distance=True)
 
         for local_position, global_position in enumerate(positions):
-            selected_positions: list[int] = []
-            selected_similarities: list[float] = []
-            seller_id = seller_ids[global_position]
-            for distance, peer_local_position in zip(
-                distances[local_position], local_neighbors[local_position]
-            ):
-                peer_global_position = int(positions[peer_local_position])
-                if peer_global_position == global_position:
-                    continue
-                if config.exclude_same_seller_from_peers:
-                    peer_seller = seller_ids[peer_global_position]
-                    if seller_id and seller_id != "unknown" and peer_seller == seller_id:
-                        continue
-                selected_positions.append(peer_global_position)
-                selected_similarities.append(max(0.0, 1.0 - float(distance)))
-                if len(selected_positions) == config.peer_count:
-                    break
+            selected_positions, selected_similarities = select_peers(
+                zip(distances[local_position], local_neighbors[local_position]),
+                positions,
+                seller_ids,
+                seller_ids[global_position],
+                config,
+                exclude_position=int(global_position),
+            )
             records[global_position] = _peer_record(
                 product_ids,
                 peer_numeric,

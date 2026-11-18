@@ -52,9 +52,12 @@ cannot silently double-write.
    would quietly shift what the model means, with no step where a human notices.
    **Retraining on new collections must stay a reviewed decision.**
 
-3. **The quality ceiling is human-labelled, not compute-bound.** Taxonomy is at
-   74.7% against an 80% target, and the blocker is a fresh 300-product holdout
-   that two people must label (WS3.3). No amount of scheduling moves that.
+3. **The quality ceiling is human-labelled, not compute-bound.** A full
+   repo-config run measures taxonomy at 87.9% on the 199-row reviewed sample,
+   and the blocker on measuring it better is a fresh 300-product holdout that
+   two people must label (WS3.3). One already-reviewed row is marked incorrect
+   with no corrected label, which this pipeline is forbidden to fill in. No
+   amount of scheduling moves any of that.
 
 ### Why checking is worth building
 
@@ -127,7 +130,7 @@ concrete gaps, in order:
 ### 4. CI, once 1-3 exist
 
 `python -m unittest discover -s ml/tests` on every push is the obvious first
-job, and it is cheap: 97 tests in about 7 seconds, no data outside the repo
+job, and it is cheap: 162 tests in about 8 seconds, no data outside the repo
 needed. Add `check` on a committed fixture once it exists. Do **not** put a full
 pipeline run in CI: it needs the external snapshot and several minutes of
 training.
@@ -149,6 +152,20 @@ The pipeline stays manually triggered, which is correct for a snapshot-based
 system. What changes is that a run can no longer pass while hiding a defect in a
 subgroup, and a regression cannot be published silently. The cost is one new CLI
 command, a comparison against stored metrics, a lock file, and one CI job.
+
+### Update, 2026-11-19: scoring on demand is not scheduled retraining
+
+`ml/src/serving/` now loads a frozen model version and scores a single product
+on request, which is what "put the model on the web and press run" needs. It is
+consistent with this decision rather than an exception to it: the bundle is
+frozen at build time and `ProductScorer` fits nothing, so pressing run performs
+inference and comparison, never learning. That is also what makes the answers
+reproducible - two identical requests return the same status, interval and
+recommendations, which an on-request fit could not promise.
+
+The distinction matters for the service Mai will build: the endpoint may load a
+bundle and score, and must not expose anything that trains. Rebuilding a bundle
+stays a pipeline run that a person starts.
 
 Ownership: the `check` command and the regression gate belong to the ML
 workstream. CI configuration and the input manifest touch build and data

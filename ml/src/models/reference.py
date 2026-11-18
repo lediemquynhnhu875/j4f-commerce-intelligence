@@ -159,7 +159,7 @@ def _fit_oof_configuration(
     numeric: list[str],
     categorical: list[str],
     config: PipelineConfig,
-) -> tuple[pd.DataFrame, dict[str, Any], dict[str, Pipeline]]:
+) -> tuple[pd.DataFrame, dict[str, Any], dict[str, Any]]:
     features = prepare_features(frame, numeric, categorical)
     sales = pd.to_numeric(frame["quantity_sold"], errors="coerce").fillna(0).to_numpy(float)
     sold = (sales > 0).astype(int)
@@ -281,6 +281,11 @@ def _fit_oof_configuration(
     return prediction, metrics, {
         "classifier": final_classifier,
         "regressor": final_regressor,
+        # The calibrated bound travels with the models. Without it a loaded
+        # model can predict a reference figure but cannot say whether an
+        # observed figure falls below it, which is the only thing the product
+        # reports; refitting it at serve time would need the whole corpus.
+        "lower_bound": bound,
     }
 
 

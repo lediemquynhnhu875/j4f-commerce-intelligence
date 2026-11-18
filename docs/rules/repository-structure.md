@@ -5,6 +5,8 @@
 - Next.js serves the connected frontend and isolated previews in `frontend/` and web API in `backend/`.
 - The web backend owns application logic, PostgreSQL access on Neon, and user actions.
 - Python/FastAPI model serving remains pending and reuses `ml/src/`; no service was moved.
+  `ml/src/serving/` provides the loading and single-product scoring that service needs,
+  so the remaining work there is HTTP, not modelling.
 - The backend has a verified PostgreSQL REST runtime; the frontend uses a same-origin cookie proxy.
 - See [the current scope amendment](../decisions/0004-shared-catalog-backend.md).
 
@@ -52,8 +54,16 @@
 - `src/peers/`: comparable-product retrieval.
 - `src/models/`: baselines, training, prediction, and evaluation.
 - `src/scoring/`: status assignment, evidence, and recommendation rules.
+- `src/serving/`: freezes a trained model version together with the corpus state
+  it needs - retrieval index, baselines, taxonomy classifier, conformal bound -
+  and scores one product against it. Fits nothing at request time. This is the
+  library a FastAPI service would import; the service itself is still pending
+  and belongs to Mai per the stack decision.
 - `tests/`: deterministic tests for transformations and scoring.
-- `artifacts/`: generated models and vectorizers; not committed.
+- `artifacts/`: generated models, vectorizers and the serving bundle; not
+  committed. `reference_models.joblib` holds the estimators and the calibrated
+  bound; `serving_bundle.joblib` adds the corpus state and is what a service
+  loads. Both must be distributed outside Git.
 
 ## `data/` - Mai and Nhung
 
