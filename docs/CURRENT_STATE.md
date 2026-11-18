@@ -192,7 +192,7 @@ Open items from this round:
 | Review row `32183606` has no corrected label | Review (Như) |
 | `taxonomy_holdout_file` is empty in the committed config; unset, holdout products train the classifier and the run report says so in words | Whoever runs the pipeline |
 | Model binaries are gitignored and must be distributed outside Git | Team |
-| Branch still unpushed; 9 local commits | ML workstream |
+| Branch still unpushed | ML workstream |
 
 ### WS3/WS4 Round 2 - Everything Wired Into The Pipeline - 2026-11-18
 
