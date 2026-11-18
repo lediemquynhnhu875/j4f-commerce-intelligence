@@ -99,6 +99,53 @@ session started clean, fetched remote refs and branched from `origin/main`.
 
 ## Latest Handoff
 
+### WS3/WS4 Round 2 - Everything Wired Into The Pipeline - 2026-11-18
+
+Owner: ML workstream, Claude-assisted. Branch `feature/ml-taxonomy-and-intervals`.
+Not pushed. **No database write, by team decision.** 118 ML tests pass.
+
+Four team decisions were taken and implemented:
+
+| Decision | Implemented as |
+| --- | --- |
+| Raise the peer threshold | `minimum_mean_peer_similarity` 0.10 -> **0.11**: 85.6% peer relevance, meeting the >=85% target, at a cost of 1,758 products losing their comparison group |
+| Keep the image rule but downrank it | Recommendations now sort by **evidence tier** then gap. `add_product_images` and `improve_product_description` sit last and say in `validation_needed` that this snapshot shows no link to sales |
+| Taxonomy by TF-IDF, no new dependency | `ml/src/taxonomy/classifier.py`, wired into `prepare` |
+| Do not touch the database | Nothing was imported; re-scoring stays a later, reviewed step |
+
+Also wired, having previously existed only as tested modules nothing called:
+
+- **The Mondrian interval is now in training.** Measured on the production path
+  over 41,575 products: lower-bound coverage **90.32%** overall and 90.57% on
+  the evaluation half; mean absolute deviation across probability deciles
+  **9.77 pp -> 1.45 pp**; usable lower bounds **15.1% -> 23.0%**; radius 0.548 to
+  2.286 by stratum instead of 2.114 everywhere; 0 of 10 strata needed the
+  fallback. Model A ROC-AUC unchanged at 0.7012, as expected.
+
+**A correction to the previous entry.** The taxonomy gain reported as
+50.3% -> 71.7% was measured against a stale baseline: the experiment read
+`taxonomy_source` from a private predictions file holding an older run. Against
+the current v2 rules the honest figure is **63.0% -> 69.0%**, because v2 had
+already cut `source_fallback` from a third of the holdout to a ninth.
+`source_fallback` itself still goes 3.0% -> 54.5%.
+
+**New finding:** `name_gender_rule` is now the largest weak source - 79 holdout
+rows at 57.0% - and is deliberately left untouched, because re-routing sources
+by their accuracy on this same holdout is the tuning `AGENTS.md` §3 forbids.
+For WS3.3's fresh holdout and a labelling guide.
+
+**Model automation researched:** `docs/decisions/0005-model-automation.md`
+(proposed). Conclusion: automate **checking, not scheduling**. Scheduled
+retraining is worthless here (static snapshot) and retraining on each new
+collection is harmful (37.3% of products are delisted and 0% of those ever sold,
+so each collection is a different population). The value is a `check` command
+with per-subgroup gates and a metric regression gate, because all four defects
+found this week hid behind passing averages.
+
+Next: push and open a PR. Open decisions unchanged - Như on the empty-status
+presentation, Huy on the work-queue sort, Mai on CI and the input manifest,
+the team on the `check` thresholds and a fresh single-point-in-time collection.
+
 ### WS3/WS4 - Interval Fix, Taxonomy Classifier and Ranked Recommendations - 2026-11-18
 
 Owner: requesting contributor (ML workstreams), Claude-assisted.

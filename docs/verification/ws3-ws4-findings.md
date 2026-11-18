@@ -329,6 +329,59 @@ from embedding candidates.
 
 ---
 
+### In the pipeline, measured against the current rules
+
+The figures above came from an experiment script that read `taxonomy_source`
+from `taxonomy_holdout_predictions_private.csv`, which holds an **older run**.
+The production module reads the current v2 `clean_products`, where the holdout's
+source distribution is materially different because the v2 rules already
+improved:
+
+| Source | Experiment | Current v2 |
+| --- | --- | --- |
+| `name_rule` | 85 | **162** |
+| `name_gender_rule` | 0 | **79** |
+| `source_fallback` | 100 | **33** |
+| `category_rule` | 76 | 23 |
+| `name_priority_rule` | 39 | 0 |
+| `description_rule` | 0 | 3 |
+
+Re-measured with `ml/src/taxonomy/classifier.py`, the shipped module, training
+on 35,616 rule-labelled rows with the holdout excluded:
+
+| Source | Rows | Rules | With the classifier |
+| --- | --- | --- | --- |
+| `name_rule` | 162 | 82.1% | 82.1% (untouched) |
+| `name_gender_rule` | 79 | **57.0%** | 57.0% (untouched) |
+| `source_fallback` | 33 | 3.0% | **54.5%** |
+| `category_rule` | 23 | 34.8% | 39.1% |
+| `description_rule` | 3 | 66.7% | 66.7% (untouched) |
+| **Overall** | 300 | **63.0%** | **69.0%** |
+
+**The honest claim is +6.0 points overall, not the +21.4 reported above.** The
+v2 rules had already fixed most of what the classifier was built to fix:
+`source_fallback` fell from a third of the holdout to a ninth. That source
+itself still improves eighteenfold.
+
+Over the whole corpus the classifier reclassifies 5,472 products, changes 3,258
+labels, leaves none unresolved, and raises the distinct labels on those products
+from 45 to 62.
+
+### `name_gender_rule` is now the largest weak source
+
+At 79 holdout rows and **57.0%** accuracy it is more than twice the size of
+`source_fallback`. It is **not** reclassified.
+
+That restraint is deliberate. Re-routing sources by their accuracy on this same
+300-row holdout is precisely the tuning `AGENTS.md` §3 forbids, and this branch
+has already spent its selection budget on that once. The rule assigns gender
+suffixes (`sandal nữ` against `sandal`), so its errors may equally be human
+labellers disagreeing about gender granularity - the same product question WS3.1
+raised about merging those labels. Settling it needs WS3.3's fresh holdout and a
+labelling guide, not another pass over this one.
+
+---
+
 ## Methodological caveat, restated more strongly
 
 Every design choice above was compared on the **same 300-row holdout**: which
@@ -353,14 +406,15 @@ produced by this contributor alone.
 
 | Item | Status |
 | --- | --- |
-| WS3.2 embeddings (multilingual-e5) | **Done** — measured above; best configuration 74.7%, or 80.2% on the 75.7% the confidence gate keeps |
+| WS3.2 embeddings (multilingual-e5) | **Measured, not adopted** — 74.7% in the experiment, but the team chose TF-IDF to avoid a 2.5 GB serving dependency |
 | WS3.2 LLM classification | **Blocked** — no API credential available |
 | WS3.3 new independent holdout, Cohen's kappa | **Blocked** — requires two people labelling 300 fresh products |
 | WS3.4 peer retrieval by embedding | **Done, negative** — no better than TF-IDF (ROC-AUC 0.861 vs 0.855); the ≥85% target is reachable by raising the existing similarity floor |
 | WS4.3 SHAP contributions | **Blocked** — `shap` is not installed. The what-if simulation it was paired with is **done**; see the section below |
 | WS4.4 LLM content suggestions | **Blocked** — no API credential |
-| WS4.2 recommendations carrying their own numbers | **Done** - see the section below |
-| Re-importing new results into PostgreSQL | **Not started** — depends on accepting the changes above |
+| WS4.2 recommendations carrying their own numbers | **Done**, and ranked by evidence tier |
+| Re-importing new results into PostgreSQL | **Not started, by decision** — the team chose not to touch the shared database in this pass |
+| Model automation | **Researched** — `docs/decisions/0005-model-automation.md`: automate checking, not scheduling |
 
 No production model was retrained, no database row was written, and no existing
 artifact was overwritten during this work. The classifier experiments wrote only
