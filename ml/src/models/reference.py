@@ -23,6 +23,11 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
 from ml.src.config import PipelineConfig
+from ml.src.scoring.intervals import (
+    MondrianLowerBound,
+    coverage_by_stratum,
+    empirical_coverage,
+)
 
 try:
     from lightgbm import LGBMClassifier, LGBMRegressor
@@ -190,19 +195,27 @@ def _fit_oof_configuration(
 
     conditional_sales = np.maximum(0.0, np.expm1(conditional_log_sales))
     reference_sales = np.maximum(0.0, probability * conditional_sales)
-    residual = np.abs(np.log1p(sales) - np.log1p(reference_sales))
-    alpha = 1.0 - config.prediction_coverage
     calibration_split = GroupShuffleSplit(
         n_splits=1, test_size=0.5, random_state=config.random_state
     )
     calibration_index, evaluation_index = next(
         calibration_split.split(features, groups=groups)
     )
-    conformal_radius = float(
-        np.quantile(residual[calibration_index], 1.0 - alpha, method="higher")
+
+    # One-sided, group-conditional conformal bound. The earlier version
+    # calibrated one symmetric radius on the absolute residual for the whole
+    # catalogue, which drove the lower bound to zero for 84.9% of products - a
+    # bound of zero cannot be crossed, so no underperformance could ever be
+    # flagged for them - and left coverage ranging from 100% to 72.9% across
+    # predicted-probability deciles against a 90% target. See
+    # ml/src/scoring/intervals.py and docs/verification/ws3-ws4-findings.md.
+    bound = MondrianLowerBound(coverage=config.prediction_coverage).fit(
+        sales[calibration_index],
+        reference_sales[calibration_index],
+        probability[calibration_index],
     )
-    prediction_lower = np.maximum(0.0, np.expm1(np.log1p(reference_sales) - conformal_radius))
-    prediction_upper = np.maximum(0.0, np.expm1(np.log1p(reference_sales) + conformal_radius))
+    prediction_lower = bound.lower_bound(reference_sales, probability)
+    prediction_upper = bound.upper_bound(reference_sales, probability)
 
     positive_mask = sold == 1
     prediction = pd.DataFrame(
@@ -231,6 +244,21 @@ def _fit_oof_configuration(
             np.sqrt(np.mean((np.log1p(sales) - np.log1p(reference_sales)) ** 2))
         ),
         "spearman_all": _finite_or_none(spearmanr(sales, reference_sales).statistic),
+        # The lower bound is the one carrying the conformal guarantee, because
+        # it is the only side a status reads. Reported on the evaluation half,
+        # which the bound was not calibrated on.
+        "prediction_lower_coverage_all": empirical_coverage(sales, prediction_lower),
+        "prediction_lower_coverage_evaluation": empirical_coverage(
+            sales[evaluation_index], prediction_lower[evaluation_index]
+        ),
+        "prediction_lower_coverage_by_stratum": coverage_by_stratum(
+            sales[evaluation_index],
+            prediction_lower[evaluation_index],
+            probability[evaluation_index],
+            bound,
+        ),
+        # Two-sided containment, kept for continuity with earlier reports. The
+        # upper bound carries no guarantee of its own and drives no status.
         "prediction_coverage_all": float(
             ((sales >= prediction_lower) & (sales <= prediction_upper)).mean()
         ),
@@ -240,9 +268,10 @@ def _fit_oof_configuration(
                 & (sales[evaluation_index] <= prediction_upper[evaluation_index])
             ).mean()
         ),
+        "usable_lower_bound_share": float((prediction_lower > 0).mean()),
         "conformal_calibration_rows": int(len(calibration_index)),
         "conformal_evaluation_rows": int(len(evaluation_index)),
-        "conformal_radius_log1p": conformal_radius,
+        "interval_calibration": bound.manifest(),
     }
 
     final_classifier = _build_estimator(numeric, categorical, "classification", config.random_state)

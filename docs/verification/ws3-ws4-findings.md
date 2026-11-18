@@ -79,6 +79,31 @@ Calibration uses the same seller-grouped 50/50 split as the existing model code.
 Verified by `ml/tests/test_intervals.py` (12 tests), including a regression test
 that reproduces the conditional-coverage failure of the global radius.
 
+**Wired into the pipeline (2026-11-18).** `_fit_oof_configuration` in
+`ml/src/models/reference.py` now calibrates the Mondrian bound on the
+seller-grouped calibration half instead of a global symmetric radius. Measured
+on the production code path over all 41,575 eligible products:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Lower-bound coverage, all | - | **90.32%** |
+| Lower-bound coverage, evaluation half | 89.53% (two-sided) | **90.57%** |
+| Mean absolute deviation from 90% across deciles | 9.77 pp | **1.45 pp** |
+| Products with a usable (non-zero) lower bound | 15.1% | **23.0%** |
+| Radius (`log1p`) | 2.114 fixed | 0.548 - 2.286 by stratum |
+| Strata needing the global fallback | - | **0 of 10** |
+| Model A ROC-AUC | 0.7012 | 0.7012 (unchanged, as expected) |
+
+Per-decile coverage now runs 87.96% to 92.96%, against 72.9% to 100.0% before.
+The model metrics are untouched because the interval is calibrated after
+prediction and changes no fitted parameter.
+
+The run report gains `prediction_lower_coverage_all`,
+`prediction_lower_coverage_evaluation`, `prediction_lower_coverage_by_stratum`,
+`usable_lower_bound_share` and `interval_calibration` (the bound's manifest).
+`conformal_radius_log1p` is gone, replaced by the per-stratum radii inside that
+manifest; nothing outside `ml/reports/metrics/` read it.
+
 **Caveat on the status counts.** The before/after comparison applies the interval
 change under a simplified status rule that omits the peer-quality, out-of-scope
 and unresolved-type guards. It is a controlled comparison of the interval's
