@@ -209,9 +209,26 @@ versions. Recommendations are JSON arrays of objects containing `rule_id`, `evid
 `hypothesis`, `action` and `validation_needed`; evidence arrays use finite numbers
 or JSON null.
 
-**Recommendation order is meaningful (2026-11-18).** The array is sorted by the
-product's relative gap to its peer reference on the attribute each rule
-inspects, largest gap first. That is a ranking by how far the product sits from
+**Recommendation order is meaningful (2026-11-18).** The array is sorted by
+**evidence tier first, then by the product's relative gap** to its peer
+reference on the attribute each rule inspects.
+
+Four tiers, set in `ml/src/scoring/status.py` from the what-if measurements in
+`docs/verification/ws3-ws4-findings.md`:
+
+| Tier | Rules | Why |
+| --- | --- | --- |
+| `precondition` | `review_visibility_and_stock` | An unfindable or out-of-stock listing makes every other lever moot |
+| `supported` | `review_price_positioning` | Price -> peer median raises the reference for 92.0% of products |
+| `unmeasured` | `consider_product_video`, `review_quality_feedback` | Model A has no lever for these, so no scenario can be run |
+| `unsupported` | `add_product_images`, `improve_product_description` | Measured as inert: images 50.6% up / 45.5% down, median +0.00 |
+
+An `unsupported` rule therefore never leads the list, whatever its gap, and its
+`validation_needed` carries a sentence saying this snapshot shows no link
+between that attribute and sales. The rules are **not** removed: the gap each
+reports is real, and absence of evidence is not evidence of absence. Measured
+over the snapshot, 0 of 27,153 recommendation lists violate the tier order, and
+price precedes images in all 6,249 products where both fire. That is a ranking by how far the product sits from
 its comparison group, **not** by predicted sales impact, which the snapshot
 cannot support. Consumers must preserve array order: `improvement_actions` rows
 are inserted in array order and read back with `ORDER BY id`, so the ranking

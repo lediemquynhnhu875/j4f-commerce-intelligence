@@ -36,6 +36,61 @@ STATUS_REASONS_VI = {
     "peer_quality_failed": "Chưa đủ cơ sở so sánh từ nhóm sản phẩm tương đồng.",
 }
 
+# How well this snapshot supports each rule's premise, measured with the what-if
+# scenarios in ml/src/scoring/whatif.py over all 41,576 products (see
+# docs/verification/ws3-ws4-findings.md). Three tiers, because "measured and
+# found to do nothing" is a different claim from "never measured":
+#
+#   supported   the model responds consistently when the lever moves
+#               price -> peer median: 92.0% of products rise, median +2.91
+#   unsupported the model does not respond, measured
+#               images -> peer median: 50.6% rise / 45.5% fall, median +0.00
+#               description -> threshold: 54.3% / 39.2%, median +0.02
+#   unmeasured  no lever exists for it in Model A, so no scenario can be run
+#
+# Ahead of all three sits one precondition. A listing that cannot be found, or
+# has nothing in stock, makes every other lever moot: there is no point advising
+# a price change on a product nobody can buy. That rule also only fires for
+# untapped_potential, where it is the status's own finding, so it leads.
+#
+# Recommendations are ordered by tier first and gap size second, so a rule the
+# data cannot support never leads the list. It is not removed: the gap it
+# reports is real, and absence of evidence here is not evidence of absence -
+# the model is correlational and these fields carry little usable variance.
+EVIDENCE_PRECONDITION = "precondition"
+EVIDENCE_SUPPORTED = "supported"
+EVIDENCE_UNMEASURED = "unmeasured"
+EVIDENCE_UNSUPPORTED = "unsupported"
+
+EVIDENCE_TIERS: dict[str, str] = {
+    "review_visibility_and_stock": EVIDENCE_PRECONDITION,
+    "review_price_positioning": EVIDENCE_SUPPORTED,
+    "consider_product_video": EVIDENCE_UNMEASURED,
+    "review_quality_feedback": EVIDENCE_UNMEASURED,
+    "add_product_images": EVIDENCE_UNSUPPORTED,
+    "improve_product_description": EVIDENCE_UNSUPPORTED,
+}
+
+_TIER_ORDER = {
+    EVIDENCE_PRECONDITION: 0,
+    EVIDENCE_SUPPORTED: 1,
+    EVIDENCE_UNMEASURED: 2,
+    EVIDENCE_UNSUPPORTED: 3,
+}
+
+# Appended to validation_needed, never to action: the caveat is about what still
+# needs proving, which is exactly what that field is for, and it keeps the
+# recommendation object's five keys unchanged for the strict backend schema.
+UNSUPPORTED_EVIDENCE_NOTE_VI = (
+    " Lưu ý: snapshot hiện tại chưa cho thấy mối liên hệ giữa yếu tố này và "
+    "lượng bán, nên cần thử nghiệm có đối chứng trước khi kết luận."
+)
+
+
+def _tier(rule_id: str) -> str:
+    return EVIDENCE_TIERS.get(rule_id, EVIDENCE_UNMEASURED)
+
+
 # The snapshot's description field is a capped preview: every value ends in an
 # ellipsis and the shortest are the ellipsis alone, meaning no description at
 # all. Anything this short carries no text of the seller's own.
@@ -277,9 +332,15 @@ def _recommendations(row: pd.Series, config: PipelineConfig) -> list[dict[str, s
             },
         ))
 
-    # Stable sort: equal gaps keep the order the rules were evaluated in, so the
-    # output is deterministic for a given row.
-    ranked = sorted(candidates, key=lambda item: -item[0])
+    # Tier first, then gap size. Stable, so equal keys keep rule-evaluation
+    # order and the output is deterministic for a given row.
+    for _, recommendation in candidates:
+        if _tier(recommendation["rule_id"]) == EVIDENCE_UNSUPPORTED:
+            recommendation["validation_needed"] += UNSUPPORTED_EVIDENCE_NOTE_VI
+    ranked = sorted(
+        candidates,
+        key=lambda item: (_TIER_ORDER[_tier(item[1]["rule_id"])], -item[0]),
+    )
     return [recommendation for _, recommendation in ranked]
 
 

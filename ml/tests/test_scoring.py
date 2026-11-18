@@ -97,27 +97,47 @@ class ScoringTest(unittest.TestCase):
         video = next(item for item in evidence if item["metric"] == "has_video")
         self.assertIs(video["observed"], False)
 
-    def test_recommendations_are_ranked_by_relative_gap(self) -> None:
-        # Fixture gaps: description (210-50)/210 = 0.76, video share 0.60,
-        # images (4-2)/4 = 0.50, rating (4.0-3.0)/4.0 = 0.25, price 120/100-1 = 0.20.
+    def test_recommendations_are_ranked_by_evidence_tier_then_gap(self) -> None:
+        # Price is the only lever the what-if scenarios found the model responds
+        # to, so it leads; the two the scenarios measured as inert come last,
+        # whatever their gap. Within a tier, gap size decides: video 0.60 before
+        # rating 0.25, description 0.76 before images 0.50.
         row = self.score(product={"rating_average": 3.0})
         order = [item["rule_id"] for item in json.loads(row["recommendations"])]
         self.assertEqual(order, [
-            "improve_product_description",
-            "consider_product_video",
-            "add_product_images",
-            "review_quality_feedback",
             "review_price_positioning",
+            "consider_product_video",
+            "review_quality_feedback",
+            "improve_product_description",
+            "add_product_images",
         ])
 
-    def test_ranking_follows_the_product_not_a_fixed_order(self) -> None:
-        # Close the description gap and widen the price gap; the order must move.
-        row = self.score(product={"rating_average": 3.0, "description_length": 205,
-                                  "price": 300})
+    def test_an_unsupported_rule_never_leads_however_wide_its_gap(self) -> None:
+        # No description at all is the widest gap the rules can report. It still
+        # must not outrank a lever the data supports.
+        row = self.score(product={"rating_average": 3.0, "description_length": 3})
+        order = [item["rule_id"] for item in json.loads(row["recommendations"])]
+        self.assertEqual(order[0], "review_price_positioning")
+        self.assertEqual(order[-2:], ["improve_product_description", "add_product_images"])
+
+    def test_unsupported_rules_say_so_in_validation_needed(self) -> None:
+        row = self.score(product={"rating_average": 3.0})
+        actions = {item["rule_id"]: item for item in json.loads(row["recommendations"])}
+        for rule_id in ("add_product_images", "improve_product_description"):
+            with self.subTest(rule=rule_id):
+                self.assertIn("ch\u01b0a cho th\u1ea5y m\u1ed1i li\u00ean h\u1ec7",
+                              actions[rule_id]["validation_needed"])
+        # A supported or unmeasured rule carries no such caveat.
+        self.assertNotIn("ch\u01b0a cho th\u1ea5y m\u1ed1i li\u00ean h\u1ec7",
+                         actions["review_price_positioning"]["validation_needed"])
+
+    def test_ranking_follows_the_gap_inside_a_tier(self) -> None:
+        # Close the description gap: images then leads its own tier.
+        row = self.score(product={"rating_average": 3.0, "description_length": 205})
         order = [item["rule_id"] for item in json.loads(row["recommendations"])]
         self.assertEqual(order[0], "review_price_positioning")
         self.assertLess(order.index("consider_product_video"),
-                        order.index("improve_product_description"))
+                        order.index("add_product_images"))
 
     def test_untapped_potential_ranks_its_own_finding_first(self) -> None:
         row = self.score(product={"quantity_sold": 0, "rating_average": 3.0},
