@@ -105,7 +105,22 @@ export async function workspaceNotifications(actor: Account) {
     SELECT
       coalesce((SELECT jsonb_agg(row_to_json(d)) FROM declined d), '[]'::jsonb) AS declined,
       coalesce((SELECT jsonb_agg(row_to_json(pr)) FROM pending_reanalysis pr), '[]'::jsonb) AS pending_reanalysis,
-      coalesce((SELECT jsonb_agg(row_to_json(c)) FROM completed c), '[]'::jsonb) AS completed`,
+      coalesce((SELECT jsonb_agg(row_to_json(c)) FROM completed c), '[]'::jsonb) AS completed,
+      (
+        SELECT jsonb_build_object(
+          'store_name', s.name,
+          'created_at', u.created_at
+        )
+        FROM scope sc
+        JOIN stores s ON s.id = sc.store_id
+        JOIN users u ON u.id = s.owner_user_id
+        WHERE u.created_at > now() - interval '7 days'
+          AND NOT EXISTS (
+            SELECT 1 FROM products p
+            WHERE p.store_id = s.id AND p.archived_at IS NULL
+          )
+        LIMIT 1
+      ) AS welcome`,
     [actor.id, LOW_SALES_STATUSES],
   );
 
@@ -113,6 +128,7 @@ export async function workspaceNotifications(actor: Account) {
     declined: payload?.declined ?? [],
     pending_reanalysis: payload?.pending_reanalysis ?? [],
     completed: payload?.completed ?? [],
+    welcome: payload?.welcome ?? null,
     ml_configured: isMlConfigured(),
   };
 }

@@ -59,6 +59,8 @@ values. Credentials are never public environment variables.
 | `DATABASE_URL` | Neon PostgreSQL URI, including supplied SSL/channel-binding parameters; not an HTTP endpoint |
 | `APP_ENV` | Environment label; legacy sample cleanup requires `development` |
 | `CORS_ORIGINS` | Comma-separated exact allowed browser origins; empty denies cross-origin requests |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (or `CLIENT_SECRET`) | Google OAuth Web Client ID & secret for quick login / registration auto-fill |
+| `SMTP_USER` (defaults to `SEED_ADMIN_EMAIL`), `SMTP_PASS` (or `PASSWWORD`) | Gmail address and 16-char App Password used to send 6-digit OTP emails |
 | `SEED_USER1_EMAIL`, `SEED_USER1_PASSWORD` | Existing first development account / ML import owner |
 | `SEED_USER2_EMAIL`, `SEED_USER2_PASSWORD` | Existing second development account for integration checks |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | Existing development admin for integration checks |
@@ -85,7 +87,9 @@ edit an applied migration. Auxiliary tables support sessions, login throttling,
 seed keys and the migration ledger.
 
 The synthetic catalog generator and its `db:seed` command have been removed.
-Provision additional accounts through the authenticated Admin API/UI. Passwords
+Provision additional accounts through the authenticated Admin API/UI or via
+self-registration (`POST /api/v1/auth/register/request-otp` + `verify-otp` /
+Google OAuth flow; migration `008_auth_google_otp.sql`). Passwords
 use salted scrypt. Existing credentials and records remain persisted in PostgreSQL.
 The `SEED_*` variables identify existing development accounts for tests/imports.
 

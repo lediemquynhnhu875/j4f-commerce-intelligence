@@ -1,6 +1,5 @@
 # Project State and Handoff
 
-<<<<<<< HEAD
 Updated: 2026-11-29 (Asia/Saigon).
 
 ## Database diagram through migrations 006 and 007
@@ -9,6 +8,50 @@ Updated `docs/architecture/sellens-current.dbml` and its schema reference for
 product media fields and `products.archived_at`. The diagram identifies the
 active-product counts and the retained analysis history. Validated the DBML
 with the dbdiagram parser.
+
+## Google OAuth, self-registration with 6-digit Email OTP, and password reset
+
+Added owner self-registration, Google quick login / profile auto-fill, 6-digit
+Email OTP activation, and Email OTP password recovery on `refactor` (keeping
+the original left `.login-story` poster in `live-login.tsx`):
+
+- Added additive migration `backend/db/migrations/008_auth_google_otp.sql`
+  (`users.google_sub`, `users.email_verified_at`, `sellens_email_otps`, and
+  `sellens_google_prefills`) and applied it cleanly via `npm run db:migrate`.
+- Added `backend/src/server/mailer.ts` (`nodemailer` Gmail SMTP delivery reading
+  `SMTP_USER`/`SEED_ADMIN_EMAIL` and `SMTP_PASS`/`PASSWWORD`) and
+  `backend/src/server/auth-flows.ts` with public endpoints under
+  `/api/v1/auth/*` (`providers`, `google/url`, `google/callback`,
+  `google/prefill`, `register/request-otp`, `register/verify-otp`,
+  `password/forgot`, `password/verify-otp`, `password/reset`). Unregistered
+  Google accounts cannot sign in via quick login (`403 ACCOUNT_NOT_REGISTERED`);
+  self-registration activates one `reviewer` user and auto-assigned `stores`
+  row after validating the 6-digit OTP without auto-issuing a session cookie,
+  redirecting back to `/login` so the user authenticates explicitly before
+  entering the workspace; password reset also invalidates active sessions and
+  requires logging in again.
+- Isolated `NotificationCenter` session storage and memory maps per `account.id`
+  (`sellens_analysis_runs_v2:<id>`, cleared on logout) so previous-account run
+  alerts never leak across logins, and added a `"Bạn đã tạo tài khoản thành
+  công!"` welcome notification via both post-OTP registration state and
+  `workspaceNotifications` (`welcome` for newly created empty stores).
+- Updated `frontend/src/components/live-login.tsx` (placing `Đăng nhập nhanh
+  với Google` below the email/password form on Login and `Đăng ký nhanh với
+  Google` at the top of Register for profile auto-fill),
+  `frontend/src/components/auth/otp-input.tsx`,
+  `frontend/src/app/api/auth/google/callback/route.ts`,
+  `frontend/src/app/api/backend/[...path]/route.ts`, and
+  `frontend/src/app/login/page.tsx`; updated `AGENTS.md`,
+  `docs/rules/data-contracts.md`, and `backend/README.md`.
+
+Verification: `npm run db:migrate` applied `008_auth_google_otp`; backend
+`npm run typecheck` and all **21/21** unit tests passed (`tests/unit.test.ts`,
+`ml-sample.test.ts`, `sample-cleanup.test.ts`, `import.test.ts`); frontend
+`npm run lint`, `npx tsc --noEmit`, `npx tsc -p tests/tsconfig.json --noEmit`,
+`npm run build`, and all **31/31** Playwright tests in `frontend/tests/release/`
+passed on the production build with mocked API routes. Live Gmail SMTP email
+delivery and real Google OAuth browser consent round-trip require `GOOGLE_CLIENT_ID`
+and valid runtime secrets in `.env` and remain to be exercised manually by the owner.
 
 ## Notification Center, UI clarity, and User/Admin CRUD upgrades
 
@@ -29,8 +72,8 @@ the original Sellens palette):
   shown when rows are checked, and preserved `Xem`, `Sửa`, and `Xóa` per row.
 - Added a horizontal visual benchmark track (`.benchmark-box`) inside the top
   diagnosis card on `user/analysis.tsx`, kept `AnalysisTimeline` (`Số lượng bán ra
-  theo thời gian`) directly followed by the 3-column `.root-cause-grid` (`Nguyên
-  nhân chính & Cách khắc phục`) above the evidence table (`Bằng chứng quan sát`),
+theo thời gian`) directly followed by the 3-column `.root-cause-grid` (`Nguyên
+nhân chính & Cách khắc phục`) above the evidence table (`Bằng chứng quan sát`),
   and tucked detailed peer context/JSON metadata inside `<details>`.
 - Simplified `user/suggestion.tsx` by moving status counts onto compact filter
   tabs (`role="tablist"`) and defaulting to the 3-column active workflow Kanban
@@ -117,7 +160,6 @@ all five real model responses and simulated upstream 401, 403, 500 and timeout.
 The backend's 18 tests, type check and production build passed. Frontend lint,
 production build and a mocked proxy deadline check passed. The new timeout and
 diagnostics still require a deployment and a cold-start retest.
-=======
 Updated: 2026-11-26 (Asia/Saigon).
 
 ## Automated retraining, ML part (2026-11-26)
@@ -171,7 +213,6 @@ pending on the contributor's machine; no remote push or cloud mutation occurred.
   local smoke checks, merge commit, normal push and deployment. Full image
   coverage, cloud verification and backup remain open.
 
-
 ## Taxonomy v3 head-noun rules
 
 Local branch `feature/ml-taxonomy-v3` (not committed) adds `taxonomy_v3.yml`,
@@ -222,7 +263,6 @@ versus v2, 4,206 product types and 2,996 statuses differ (100-sample: 3 and 7). 
 `verification_v3.json`. The original `products_full.json` is unchanged. The Neon catalog still holds v2
 analyses: `import:ml-sample`/`import:ml-batch` use fixed v2 run keys and refuse existing products, so a v3
 import needs a new run key (backend owner). Deploy the v3 bundle and the v3 import together.
->>>>>>> e210645ca40babc1757bb7c4ed492cbab233027b
 
 ## GitHub Release bundle for the ML pilot
 
@@ -494,14 +534,13 @@ F002 import/catalog and F007 account/system administration on existing dirty
   [cleanup scope and audit](../specs/mock-retirement.md). Earlier entries below
   record historical implementations and verification.
 
-
 ## Agreed Stack and MVP
 
-| Component | Target technology / responsibility |
-| --- | --- |
-| Frontend | Next.js App Router, TypeScript and Tailwind in `frontend/` |
-| Web backend | Next.js / TypeScript in separate `backend/`; store-scoped PostgreSQL REST API |
-| Database | PostgreSQL on Neon with one store per regular User and imported ML results |
+| Component     | Target technology / responsibility                                              |
+| ------------- | ------------------------------------------------------------------------------- |
+| Frontend      | Next.js App Router, TypeScript and Tailwind in `frontend/`                      |
+| Web backend   | Next.js / TypeScript in separate `backend/`; store-scoped PostgreSQL REST API   |
+| Database      | PostgreSQL on Neon with one store per regular User and imported ML results      |
 | Model service | Python/FastAPI reusing `ml/src/`; reconcile service location before integration |
 
 Admin provisions email/password accounts. Each regular User owns one store.
@@ -515,18 +554,18 @@ Python model serving remains pending; no ML/service code was moved or changed.
 
 ## Observed State
 
-| Area | Current state and evidence |
-| --- | --- |
-| Spec Kit | Codex/Claude/Copilot integrations; constitution v1.0.0 and eight feature drafts |
-| Backlog | 110 tasks: 3 checked, 107 unchecked; a mock does not complete real feature acceptance |
-| Frontend | Connected User/Admin pages now follow preview presentation with API data; isolated fixtures under /preview/*; see latest scoped verification below |
-| User UI | Overview, catalog, frozen evidence and work list/Kanban use live records and preview layouts; counts adapt to the catalog |
-| Admin UI | Live overview, saved-result monitor and read-only configuration follow preview layouts; store empty state is honest; account/category/product management preserved |
-| Authentication | Main login uses backend accounts and HttpOnly session proxy; isolated preview login still uses public mock roles |
-| Backend/Neon | Real PostgreSQL REST API, scrypt/Bearer sessions, active/admin checks, pagination, immutable analyses and atomic action audit; see backend verification |
-| Model serving | Live inference unimplemented; PostgreSQL contains imported ML snapshot results alongside synthetic development seeds; viewing saved results requires no model call |
-| ML/data | Prior pipeline results and updated taxonomy/peer code handed off from the AISC 2026 checkout; metrics in `ml/reports/metrics/`. Four synthetic pipeline tests passed in a Python 3.13 virtual environment on 2026-10-11. Independent taxonomy accuracy is 58%, below the 85% gate; full snapshot/model compatibility and serving remain unverified |
-| Human review/release | No human acceptance, independent model review or production readiness claim |
+| Area                 | Current state and evidence                                                                                                                                                                                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spec Kit             | Codex/Claude/Copilot integrations; constitution v1.0.0 and eight feature drafts                                                                                                                                                                                                                                                                    |
+| Backlog              | 110 tasks: 3 checked, 107 unchecked; a mock does not complete real feature acceptance                                                                                                                                                                                                                                                              |
+| Frontend             | Connected User/Admin pages now follow preview presentation with API data; isolated fixtures under /preview/\*; see latest scoped verification below                                                                                                                                                                                                |
+| User UI              | Overview, catalog, frozen evidence and work list/Kanban use live records and preview layouts; counts adapt to the catalog                                                                                                                                                                                                                          |
+| Admin UI             | Live overview, saved-result monitor and read-only configuration follow preview layouts; store empty state is honest; account/category/product management preserved                                                                                                                                                                                 |
+| Authentication       | Main login uses backend accounts and HttpOnly session proxy; isolated preview login still uses public mock roles                                                                                                                                                                                                                                   |
+| Backend/Neon         | Real PostgreSQL REST API, scrypt/Bearer sessions, active/admin checks, pagination, immutable analyses and atomic action audit; see backend verification                                                                                                                                                                                            |
+| Model serving        | Live inference unimplemented; PostgreSQL contains imported ML snapshot results alongside synthetic development seeds; viewing saved results requires no model call                                                                                                                                                                                 |
+| ML/data              | Prior pipeline results and updated taxonomy/peer code handed off from the AISC 2026 checkout; metrics in `ml/reports/metrics/`. Four synthetic pipeline tests passed in a Python 3.13 virtual environment on 2026-10-11. Independent taxonomy accuracy is 58%, below the 85% gate; full snapshot/model compatibility and serving remain unverified |
+| Human review/release | No human acceptance, independent model review or production readiness claim                                                                                                                                                                                                                                                                        |
 
 Detailed frontend evidence: [UI verification](verification/sellens-ui-preview.md).
 Historical planning evidence: [planning audit](verification/planning-audit.md).
@@ -577,23 +616,23 @@ team ownership roster is unchanged; no other contributor's work was taken over.
 The earlier frontend session retained its dirty `set_up` branch; the backend
 session started clean, fetched remote refs and branched from `origin/main`.
 
-| Feature / task ID | Owner | Branch | Status | Dependencies / notes |
-| --- | --- | --- | --- | --- |
-| F002/T014 product archive amendment | Requesting contributor, Codex-assisted | refactor | Implemented and verified locally | Apply migration 007 before backend deploy; deploy the catalog frontend |
-| F004/T003, T006–T012 deployment-testing amendment | Requesting contributor, Codex-assisted | refactor | Pilot implemented and verified locally | Deploy with the team's trusted artifact and run acceptance on Render, Vercel and Neon |
-| F005 overview and F007 Admin ranking statistics | Requesting contributor, Codex-assisted | remove_demo | Neon migration applied and application verified locally | Deploy both applications and measure end-to-end latency |
-| F007/T004, T007 and T009–T011 Admin page queries | Requesting contributor, Codex-assisted | remove_demo | Implemented and verified locally | Deploy both applications and measure navigation latency |
-| F005/T009–T011 and F002/T014 scoped query optimization | Requesting contributor, Codex-assisted | remove_demo | Implemented and locally verified | Deploy both components and measure end-to-end latency on a larger store |
-| F006/T011 suggestion product thumbnails | Requesting contributor, Codex-assisted | first_demo | Scoped presentation verified | Linked product thumbnail and missing/broken-image fallback; desktop/mobile list/Kanban checks and lint passed; original acceptance unchanged |
-| F001/T002; F001/T014 sidebar presentation correction | Requesting contributor, Codex-assisted | first_demo | Scoped correction verified | Shared CSS heading dimensions fixed; 12 desktop/mobile layout checks and frontend lint passed; original acceptance unchanged |
-| F001/T007; F002/T006; F007/T005 multi-store amendment | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Schema proposal prepared; unapplied, acceptance unchecked | One User owns many stores; explicit legacy assignment and future scoped API/UI required |
-| F001/T012–T015; F002/T014; F004/T012; F005/T007/T009; F006/T011; F007/T007/T009/T011 amendment | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Connected shared-catalog UI verified; original acceptance unchecked | Later direct request authorizes integration; stores/ML jobs/config writes unsupported |
-| F001/T007–T011; F002/T006/T011/T013; F004/T004/T011; F007/T004–T006/T008 amendment | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Shared-catalog backend verified; original acceptance unchecked | Supplied schema supersedes store plan for this backend; frontend/model integration excluded |
-| F001/T001 | Requesting contributor, Codex-assisted | set_up | Complete | Existing frontend setup verified locally; shared Node LTS baseline still needs review |
-| F001/T002 | Requesting contributor, Codex-assisted | set_up | Complete | Both synthetic role shells and responsive layout verified |
-| F006/T001 | Requesting contributor, Codex-assisted | set_up | Complete, mock only | Evidence-preserving accept/reject and required reason verified |
-| F001/T003–T004 | Requesting contributor, Codex-assisted | set_up | Partial, unchecked | Navigation/login/pending/failure/logout/role-denial built; explicit expired/unassigned fixtures remain |
-| F002/T002; F005/T001–T002; F007/T001 | Requesting contributor, Codex-assisted | set_up | Partial, unchecked | Visual implementation exists; loading/error states, wireframe artifacts and contract reviews remain |
+| Feature / task ID                                                                              | Owner                                  | Branch                   | Status                                                              | Dependencies / notes                                                                                                                         |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| F002/T014 product archive amendment                                                            | Requesting contributor, Codex-assisted | refactor                 | Implemented and verified locally                                    | Apply migration 007 before backend deploy; deploy the catalog frontend                                                                       |
+| F004/T003, T006–T012 deployment-testing amendment                                              | Requesting contributor, Codex-assisted | refactor                 | Pilot implemented and verified locally                              | Deploy with the team's trusted artifact and run acceptance on Render, Vercel and Neon                                                        |
+| F005 overview and F007 Admin ranking statistics                                                | Requesting contributor, Codex-assisted | remove_demo              | Neon migration applied and application verified locally             | Deploy both applications and measure end-to-end latency                                                                                      |
+| F007/T004, T007 and T009–T011 Admin page queries                                               | Requesting contributor, Codex-assisted | remove_demo              | Implemented and verified locally                                    | Deploy both applications and measure navigation latency                                                                                      |
+| F005/T009–T011 and F002/T014 scoped query optimization                                         | Requesting contributor, Codex-assisted | remove_demo              | Implemented and locally verified                                    | Deploy both components and measure end-to-end latency on a larger store                                                                      |
+| F006/T011 suggestion product thumbnails                                                        | Requesting contributor, Codex-assisted | first_demo               | Scoped presentation verified                                        | Linked product thumbnail and missing/broken-image fallback; desktop/mobile list/Kanban checks and lint passed; original acceptance unchanged |
+| F001/T002; F001/T014 sidebar presentation correction                                           | Requesting contributor, Codex-assisted | first_demo               | Scoped correction verified                                          | Shared CSS heading dimensions fixed; 12 desktop/mobile layout checks and frontend lint passed; original acceptance unchanged                 |
+| F001/T007; F002/T006; F007/T005 multi-store amendment                                          | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Schema proposal prepared; unapplied, acceptance unchecked           | One User owns many stores; explicit legacy assignment and future scoped API/UI required                                                      |
+| F001/T012–T015; F002/T014; F004/T012; F005/T007/T009; F006/T011; F007/T007/T009/T011 amendment | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Connected shared-catalog UI verified; original acceptance unchecked | Later direct request authorizes integration; stores/ML jobs/config writes unsupported                                                        |
+| F001/T007–T011; F002/T006/T011/T013; F004/T004/T011; F007/T004–T006/T008 amendment             | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Shared-catalog backend verified; original acceptance unchecked      | Supplied schema supersedes store plan for this backend; frontend/model integration excluded                                                  |
+| F001/T001                                                                                      | Requesting contributor, Codex-assisted | set_up                   | Complete                                                            | Existing frontend setup verified locally; shared Node LTS baseline still needs review                                                        |
+| F001/T002                                                                                      | Requesting contributor, Codex-assisted | set_up                   | Complete                                                            | Both synthetic role shells and responsive layout verified                                                                                    |
+| F006/T001                                                                                      | Requesting contributor, Codex-assisted | set_up                   | Complete, mock only                                                 | Evidence-preserving accept/reject and required reason verified                                                                               |
+| F001/T003–T004                                                                                 | Requesting contributor, Codex-assisted | set_up                   | Partial, unchecked                                                  | Navigation/login/pending/failure/logout/role-denial built; explicit expired/unassigned fixtures remain                                       |
+| F002/T002; F005/T001–T002; F007/T001                                                           | Requesting contributor, Codex-assisted | set_up                   | Partial, unchecked                                                  | Visual implementation exists; loading/error states, wireframe artifacts and contract reviews remain                                          |
 
 ## Latest Handoff
 
@@ -618,7 +657,6 @@ session started clean, fetched remote refs and branched from `origin/main`.
   online scoping applies, then frontend redeploy. No commit/push/deploy performed.
   See specs/store-ownership.md for contracts, migration 003 source discrepancy,
   verification details and remaining scope. No ML execution was added.
-
 
 ### Retired Demo and Admin Catalog Pages - 2026-11-06
 
@@ -1341,11 +1379,11 @@ session started clean, fetched remote refs and branched from `origin/main`.
 - Model evaluation: scikit-learn histogram gradient boosting, two-part
   classification/regression, five seller-grouped folds across 3,806 sellers.
 
-  | Model | ROC-AUC | PR-AUC | RMSLE |
-  | --- | --- | --- | --- |
-  | Peer baseline | 0.656 | 0.624 | 1.525 |
-  | Model A | 0.698 | 0.686 | 1.366 |
-  | Model B | 0.869 | 0.900 | 0.646 |
+  | Model         | ROC-AUC | PR-AUC | RMSLE |
+  | ------------- | ------- | ------ | ----- |
+  | Peer baseline | 0.656   | 0.624  | 1.525 |
+  | Model A       | 0.698   | 0.686  | 1.366 |
+  | Model B       | 0.869   | 0.900  | 0.646 |
 
 - Model A remains the primary flagging model. Model B adds rating/review
   signals that accumulate after sales and is comparison-only. Outputs provide
@@ -1425,7 +1463,7 @@ concurrent assignments through the team's coordination channel or a PR.
 
 ## Session Update Template
 
-~~~text
+```text
 Date / owner / AI agent:
 Feature / task ID / branch:
 Results and changed files:
@@ -1433,4 +1471,4 @@ Verification: commands, results, unverified items:
 Task status: in progress / blocked / complete:
 Open issues or dependencies:
 Next step / receiving owner:
-~~~
+```

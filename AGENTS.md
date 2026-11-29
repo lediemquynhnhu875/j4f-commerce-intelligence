@@ -49,10 +49,11 @@ documentation, record the change and its impact.
   `docs/decisions/0001-web-database-model-stack.md` for component boundaries.
 - Follow code placement and ownership in `docs/rules/repository-structure.md`.
   Reusable ML logic belongs in `ml/src/`, not only in notebooks.
-- Admin provisions email/password accounts; every User has one assigned store.
-  Validate active account, role and persisted ownership on the server for all
-  product, analysis, suggestion, action and history IDs. Source seller metadata
-  does not confer application ownership.
+- Every User has one assigned store; Admin provisions accounts or store owners
+  self-register with Google OAuth / 6-digit Email OTP verification (and reset
+  passwords via Email OTP). Validate active account, role and persisted ownership
+  on the server for all product, analysis, suggestion, action and history IDs.
+  Source seller metadata does not confer application ownership.
 - Backend routes handle HTTP; business logic belongs in services. The frontend
   consumes documented APIs and must not read processed CSV files directly in
   production.

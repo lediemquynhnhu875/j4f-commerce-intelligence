@@ -6,6 +6,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { ErrorPopup } from "@/components/popup";
 import { Logo } from "@/components/ui";
 import { api } from "@/lib/api-client";
+import { clearNotificationSession } from "@/lib/notifications";
 import { useLiveSession } from "@/lib/use-live-session";
 import type { Role } from "@/lib/workspace-pages";
 import type { Account } from "@/types/api";
@@ -26,6 +27,7 @@ export function Auth({ role, children }: { role: Role; children: ReactNode }) {
   const router = useRouter();
 
   async function logout() {
+    clearNotificationSession(session.account?.id);
     await api("auth/logout", { method: "POST" });
     window.dispatchEvent(new Event("sellens-session-changed"));
     router.replace("/login");

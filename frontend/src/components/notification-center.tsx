@@ -9,6 +9,7 @@ import {
   retryAnalysisRun,
   saveReadIds,
   useAnalysisRuns,
+  useWelcomeNotification,
   type AnalysisRunItem,
 } from "@/lib/notifications";
 import type {
@@ -58,7 +59,8 @@ export function NotificationCenter({
   const [userFeed, setUserFeed] = useState<WorkspaceNotifications | null>(null);
   const [adminFeed, setAdminFeed] = useState<AdminNotifications | null>(null);
   const [version, setVersion] = useState(0);
-  const runs = useAnalysisRuns();
+  const runs = useAnalysisRuns(account.id);
+  const localWelcome = useWelcomeNotification(account.id);
   const anchorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -83,6 +85,7 @@ export function NotificationCenter({
                 ? data.pending_reanalysis
                 : [],
               completed: Array.isArray(data.completed) ? data.completed : [],
+              welcome: data.welcome ?? null,
               ml_configured: Boolean(data.ml_configured),
             });
           }
@@ -287,7 +290,25 @@ export function NotificationCenter({
       });
     }
 
-    // 5. Fallback summary when proposals exist (and no granular feed was loaded in isolated tests).
+    // 5. Account welcome notice when newly created (before first product/analysis activity).
+    const serverWelcome = userFeed?.welcome;
+    if (localWelcome || serverWelcome) {
+      const storeTitle =
+        serverWelcome?.store_name || localWelcome?.storeName || "cửa hàng của bạn";
+      const createdTime = serverWelcome?.created_at || localWelcome?.createdAt || "";
+      list.push({
+        id: `welcome-account-${account.id}`,
+        category: "results",
+        tone: "green",
+        title: "Bạn đã tạo tài khoản thành công!",
+        detail: `Chào mừng ${storeTitle} đến với Sellens. Hãy thêm hoặc nhập sản phẩm đầu tiên để bắt đầu phân tích.`,
+        timeLabel: createdTime ? shortTime(createdTime) : "Mới tạo",
+        href: "/user/products",
+        actionLabel: "Thêm sản phẩm",
+      });
+    }
+
+    // 6. Fallback summary when proposals exist (and no granular feed was loaded in isolated tests).
     if (!userFeed && suggestionCount > 0 && list.length === 0) {
       list.push({
         id: `proposals-${suggestionCount}`,
@@ -302,7 +323,7 @@ export function NotificationCenter({
     }
 
     return list;
-  }, [account.role, adminFeed, runs, suggestionCount, userFeed]);
+  }, [account.id, account.role, adminFeed, localWelcome, runs, suggestionCount, userFeed]);
 
   const unreadCount = useMemo(
     () => entries.filter((item) => !readIds.has(item.id)).length,

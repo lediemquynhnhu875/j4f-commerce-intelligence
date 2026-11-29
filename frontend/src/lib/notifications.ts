@@ -18,37 +18,97 @@ export type AnalysisRunItem = {
   finishedAt?: string;
 };
 
-const STORAGE_KEY = "sellens_analysis_runs_v1";
+export type WelcomeItem = {
+  storeName: string;
+  createdAt: string;
+};
+
+const RUN_KEY_PREFIX = "sellens_analysis_runs_v2:";
+const WELCOME_KEY_PREFIX = "sellens_welcome_v1:";
 const READ_KEY_PREFIX = "sellens_read_notifications_v1:";
 const EVENT_NAME = "sellens-notifications-changed";
 
-let memoryRuns: AnalysisRunItem[] = [];
-let loaded = false;
+let activeAccountId = "default";
+const memoryRunsByAccount = new Map<string, AnalysisRunItem[]>();
 
-function readStorageRuns(): AnalysisRunItem[] {
-  if (typeof window === "undefined") return [];
-  if (loaded) return memoryRuns;
-  loaded = true;
-  try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) memoryRuns = parsed;
-    }
-  } catch {
-    memoryRuns = [];
-  }
-  return memoryRuns;
+function runsKey(accountId: string) {
+  return `${RUN_KEY_PREFIX}${accountId}`;
 }
 
-function writeRuns(next: AnalysisRunItem[]) {
-  memoryRuns = next.slice(0, 30);
-  loaded = true;
+export function setNotificationAccount(accountId: string) {
+  activeAccountId = accountId || "default";
+}
+
+function readStorageRuns(accountId = activeAccountId): AnalysisRunItem[] {
+  if (typeof window === "undefined") return [];
+  const cached = memoryRunsByAccount.get(accountId);
+  if (cached) return cached;
+  try {
+    const raw = window.sessionStorage.getItem(runsKey(accountId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        memoryRunsByAccount.set(accountId, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage read issues.
+  }
+  return [];
+}
+
+function writeRuns(next: AnalysisRunItem[], accountId = activeAccountId) {
+  const sliced = next.slice(0, 30);
+  memoryRunsByAccount.set(accountId, sliced);
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(memoryRuns));
+    window.sessionStorage.setItem(runsKey(accountId), JSON.stringify(sliced));
   } catch {}
   window.dispatchEvent(new Event(EVENT_NAME));
+}
+
+export function clearNotificationSession(accountId?: string) {
+  const target = accountId || activeAccountId;
+  memoryRunsByAccount.delete(target);
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(runsKey(target));
+    window.sessionStorage.removeItem(`${WELCOME_KEY_PREFIX}${target}`);
+    // Clear legacy unscoped v1 key so old sessions never leak across accounts.
+    window.sessionStorage.removeItem("sellens_analysis_runs_v1");
+  } catch {}
+  window.dispatchEvent(new Event(EVENT_NAME));
+}
+
+export function recordWelcomeNotification(accountId: string, storeName: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      `${WELCOME_KEY_PREFIX}${accountId}`,
+      JSON.stringify({
+        storeName,
+        createdAt: new Date().toISOString(),
+      } satisfies WelcomeItem),
+    );
+  } catch {}
+  window.dispatchEvent(new Event(EVENT_NAME));
+}
+
+export function readWelcomeNotification(accountId: string): WelcomeItem | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(`${WELCOME_KEY_PREFIX}${accountId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WelcomeItem>;
+    if (typeof parsed.createdAt === "string") {
+      return {
+        storeName: typeof parsed.storeName === "string" ? parsed.storeName : "cửa hàng của bạn",
+        createdAt: parsed.createdAt,
+      };
+    }
+  } catch {}
+  return null;
 }
 
 export function notifyChanged() {
@@ -142,15 +202,29 @@ export async function retryAnalysisRun(item: AnalysisRunItem) {
   }
 }
 
-export function useAnalysisRuns() {
-  const [runs, setRuns] = useState<AnalysisRunItem[]>(() => readStorageRuns());
+export function useAnalysisRuns(accountId: string) {
+  const [runs, setRuns] = useState<AnalysisRunItem[]>(() =>
+    readStorageRuns(accountId),
+  );
   useEffect(() => {
-    const sync = () => setRuns([...readStorageRuns()]);
-    sync();
+    setNotificationAccount(accountId);
+    const sync = () => setRuns([...readStorageRuns(accountId)]);
     window.addEventListener(EVENT_NAME, sync);
     return () => window.removeEventListener(EVENT_NAME, sync);
-  }, []);
+  }, [accountId]);
   return runs;
+}
+
+export function useWelcomeNotification(accountId: string) {
+  const [welcome, setWelcome] = useState<WelcomeItem | null>(() =>
+    readWelcomeNotification(accountId),
+  );
+  useEffect(() => {
+    const sync = () => setWelcome(readWelcomeNotification(accountId));
+    window.addEventListener(EVENT_NAME, sync);
+    return () => window.removeEventListener(EVENT_NAME, sync);
+  }, [accountId]);
+  return welcome;
 }
 
 export function loadReadIds(accountId: string): Set<string> {
