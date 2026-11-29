@@ -1,11 +1,10 @@
 "use client";
 import { ErrorPopup } from "@/components/popup";
 import { useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import type { Account } from "@/types/api";
 import { Header } from "./layout/header";
 import { Sidebar } from "./layout/sidebar";
-import { Icon, Modal } from "./ui";
+import { Icon } from "./ui";
 
 import { workspacePages } from "@/lib/workspace-pages";
 
@@ -24,10 +23,8 @@ export function LiveShell({
   storeName?: string;
   onLogout: () => Promise<void>;
 }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false),
-    [notifications, setNotifications] = useState(false),
-    [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
   async function logout() {
     try {
       await onLogout();
@@ -54,56 +51,22 @@ export function LiveShell({
           role={account.role}
           page={page}
           onOpenMenu={() => setOpen(true)}
-          onOpenNotifications={() => setNotifications(true)}
-            pages={workspacePages[account.role]}
+          account={account}
+          pages={workspacePages[account.role]}
           storeName={storeName}
-          profile={{
-            name: account.full_name,
-            initials: account.full_name
-              .split(" ")
-              .slice(-2)
-              .map((part) => part[0])
-              .join(""),
-          }}
+          suggestionCount={suggestionCount}
         />
         <main id="main-content" className="main-content">
-          {error && (
-            <ErrorPopup message={error} />
-          )}
+          {error && <ErrorPopup message={error} />}
           {children}
           <footer className="app-footer">
             <span>
-              <Icon name="shield" size={14} /> Sellens Decision Support Platform
+              <Icon name="shield" size={14} /> Sellens · Trợ lý phân tích bán hàng
             </span>
-            <span>Quyết định dựa trên bằng chứng · Kết quả snapshot</span>
+            <span>Đề xuất dựa trên dữ liệu đối chiếu · Hỗ trợ ra quyết định</span>
           </footer>
         </main>
       </div>
-      {notifications && (
-        <Modal
-          title="Đề xuất cần duyệt"
-          onClose={() => setNotifications(false)}
-        >
-          <div className="notice">
-            <Icon name="info" />
-            <span>
-              {suggestionCount} đề xuất đang chờ quyết định. Xem bằng chứng
-              trước khi chấp nhận hoặc từ chối.
-            </span>
-          </div>
-          <button
-            className="button primary"
-            onClick={() => {
-              setNotifications(false);
-              router.push(
-                `/${account.role}/${account.role === "user" ? "suggestions" : "monitor"}`,
-              );
-            }}
-          >
-            Xem chi tiết <Icon name="arrow" size={16} />
-          </button>
-        </Modal>
-      )}
     </div>
   );
 }

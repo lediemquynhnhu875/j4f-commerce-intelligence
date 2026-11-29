@@ -24,12 +24,14 @@ export type Product = {
   description: string | null;
   brand: string | null;
   price: string | null;
+  original_price?: string | null;
   currency: string;
   quantity_sold: string | null;
   rating_average: string | null;
   review_count: number | null;
   thumbnail_url: string | null;
   observed_at: string | null;
+  archived_at?: string | null;
   sales_scope: string;
   sales_label_verified: boolean;
   number_of_images: number | null;
@@ -174,4 +176,43 @@ export type StoreOverview = {
     product_name: string;
     evidence: unknown;
   })[];
+};
+
+export type WorkspaceNotifications = {
+  declined: {
+    product_id: string;
+    product_name: string;
+    analysis_id: string;
+    analyzed_at: string;
+    prev_sold: string | null;
+    latest_sold: string | null;
+    prev_status: string;
+    latest_status: string;
+  }[];
+  pending_reanalysis: {
+    product_id: string;
+    product_name: string;
+    updated_at: string;
+    has_analysis: boolean;
+  }[];
+  completed: {
+    analysis_id: string;
+    product_id: string;
+    product_name: string;
+    status: string;
+    analyzed_at: string;
+    action_count: number;
+  }[];
+  ml_configured: boolean;
+};
+
+export type AdminNotifications = {
+  ml_configured: boolean;
+  suspended_accounts: number;
+  recent_batches: {
+    store_id: string;
+    store_name: string;
+    product_count: number;
+    completed_at: string;
+  }[];
 };

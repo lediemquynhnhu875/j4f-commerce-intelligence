@@ -168,6 +168,8 @@ Số trên chuông thông báo có thể khác ô Đề xuất cần duyệt: ch
 | **Đánh giá** | Điểm đánh giá và số lượt đánh giá trong ngoặc. Ví dụ `4,20 (29)` là điểm 4,20 với 29 lượt đánh giá. |
 | **Trạng thái** | Trạng thái của kết quả phân tích mới nhất, hoặc Chưa có phân tích. |
 | **Xem** | Mở trang phân tích của sản phẩm tương ứng. |
+| **Xóa** | Mở popup xác nhận để đưa sản phẩm ra khỏi danh mục đang dùng. |
+| **Đã lưu trữ** | Lọc danh sách sản phẩm đã xóa khỏi danh mục. Bấm **Xem** để đọc lại kết quả cũ. |
 
 Mã hiển thị ưu tiên mã sản phẩm nguồn: `SP-<mã nguồn>`. Nếu chưa có mã nguồn, giao diện dùng `SP-<ID nội bộ>`. Đây là quy ước hiển thị, không phải bạn phải tự tạo thêm một trường mã mới.
 
@@ -185,6 +187,7 @@ Các bộ lọc kết hợp với nhau. Nếu vừa chọn danh mục vừa ch�
 #### Chọn sản phẩm và mở phân tích
 
 - Cách nhanh nhất: bấm **Xem** ở đúng dòng sản phẩm.
+- Khi cần bỏ một sản phẩm, bấm **Xóa → Xác nhận**. Sản phẩm sẽ rời danh mục đang dùng, còn kết quả phân tích và lịch sử đề xuất được giữ lại. Để tìm lại, bật bộ lọc **Đã lưu trữ**.
 - Hoặc tích ô ở dòng sản phẩm rồi bấm **Xem phân tích đã chọn (N)**.
 - Ô chọn ở đầu bảng chỉ chọn/bỏ chọn các sản phẩm **trên trang hiện tại**, không chọn toàn bộ catalog.
 - Lựa chọn có thể còn được giữ khi chuyển trang hoặc đổi bộ lọc. Nếu không chắc đang chọn gì, bấm Đặt lại và chọn lại sản phẩm cần xem.

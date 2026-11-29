@@ -185,8 +185,8 @@ registration or arbitrary-SQL endpoint exists; account DTOs never include hashes
 | `/health`, `/ready` | GET | Public liveness / `SELECT 1` connectivity |
 | `/auth/login` | POST | Public email/password login |
 | `/auth/me`, `/auth/logout` | GET / POST | Active account / revoke current token |
-| `/products`, `/products/:id` | GET | Active account; list/detail |
-| `/products`, `/products/:id` | POST / PATCH, DELETE | Admin create/update/delete; references block deletion |
+| `/products`, `/products/:id` | GET | Store owner; active list by default, `archived=true` for archived products |
+| `/products`, `/products/:id` | POST / PATCH, DELETE | Store owner creates, updates or archives products; saved history remains accessible |
 | `/products/:id/analyses` | GET, POST | Active owning User; list saved results or run live ML with an `Idempotency-Key` header |
 | `/categories`, `/categories/:id` | GET | Active account |
 | `/categories`, `/categories/:id` | POST / PATCH, DELETE | Admin mutations |
@@ -200,6 +200,8 @@ registration or arbitrary-SQL endpoint exists; account DTOs never include hashes
 | `/accounts`, `/accounts/:id` | GET | Admin only |
 | `/accounts`, `/accounts/:id` | POST / PATCH, DELETE | Admin provision/update/suspend; protects last admin; DELETE suspends |
 | `/admin/accounts`, `/admin/accounts/:id` | Same as accounts | Admin-management aliases |
+| `/workspace/notifications` | GET | Store owner; returns real declined-sales comparisons, updated-but-unanalyzed products, and recent live analyses |
+| `/admin/notifications` | GET | Admin only; aggregate system batches, suspended-account count, and ML configuration readiness |
 
 Analyses/history cannot be edited/deleted (405), also enforced by SQL triggers.
 Action originals and analysis links stay immutable. Status transitions: proposed

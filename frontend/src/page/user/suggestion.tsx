@@ -11,7 +11,7 @@ import { actionTypeLabels } from "@/lib/analysis-presentation";
 import { api, allPages, actionLabels } from "@/lib/api-client";
 import type { List, Action, History, Account } from "@/types/api";
 import { ActionAnalysisPicker } from "@/components/analysis/action-analysis-picker";
-import { Badge, Empty, Icon, Modal, Panel, Stat } from "@/components/ui";
+import { Badge, Empty, Icon, Modal, Panel } from "@/components/ui";
 
 import { WorkspaceLayout } from "@/components/layout/workspace-layout";
 import { useAuth } from "@/page/auth";
@@ -76,7 +76,7 @@ function SuggestionList({
 }) {
   const params = useSearchParams();
   const [page, setPage] = useState(1);
-  const [kanban, setKanban] = useState(false);
+  const [kanban, setKanban] = useState(true);
   const [category, setCategory] = useState("");
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -161,23 +161,41 @@ function SuggestionList({
   async function change(action: Action, status: string) {
     if (status === "rejected") {
       setRejecting(true);
+      setError("");
       setEditor(action);
       return;
+    }
+    if (status === "cancelled") {
+      const accepted = await popup.confirm(
+        `Hủy công việc “${action.title}”? Công việc đã hủy không thể khôi phục.`,
+        "Xác nhận hủy công việc",
+      );
+      if (!accepted) return;
     }
     await mutate(action, { status });
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const title = String(form.get("title")).trim();
+    if (!title) {
+      setError("Vui lòng nhập tiêu đề công việc.");
+      return;
+    }
     const fields: Record<string, unknown> = {
-      title: String(form.get("title")),
-      description: String(form.get("description")),
-      information_needed: String(form.get("information_needed")),
-      outcome_note: String(form.get("outcome_note")),
+      title,
+      description: String(form.get("description")).trim(),
+      information_needed: String(form.get("information_needed")).trim(),
+      outcome_note: String(form.get("outcome_note")).trim(),
     };
     if (form.get("reject") === "on") {
+      const reason = String(form.get("decision_reason")).trim();
+      if (!reason) {
+        setError("Vui lòng nhập lý do từ chối.");
+        return;
+      }
       fields.status = "rejected";
-      fields.decision_reason = String(form.get("decision_reason"));
+      fields.decision_reason = reason;
     }
     await mutate(editor!, fields);
   }
@@ -200,8 +218,13 @@ function SuggestionList({
     const form = new FormData(event.currentTarget);
     setPending(true);
     setError("");
-    const title = String(form.get("title"));
-    const description = String(form.get("description"));
+    const title = String(form.get("title")).trim();
+    const description = String(form.get("description")).trim();
+    if (!title) {
+      setError("Vui lòng nhập tiêu đề công việc.");
+      setPending(false);
+      return;
+    }
     try {
       await api("actions", {
         method: "POST",
@@ -289,6 +312,7 @@ function SuggestionList({
               ?.filter((status) => status !== "cancelled")
               .map((status) => (
                 <button
+                  type="button"
                   key={status}
                   className={`button ${status === "rejected" ? "subtle" : "primary"} small`}
                   disabled={pending}
@@ -317,6 +341,7 @@ function SuggestionList({
           </p>
           <div className="filter-row">
             <button
+              type="button"
               className="button subtle small"
               disabled={pending}
               onClick={() => {
@@ -328,6 +353,7 @@ function SuggestionList({
               Sửa công việc
             </button>
             <button
+              type="button"
               className="button subtle small"
               disabled={pending}
               onClick={() => history(action)}
@@ -335,6 +361,7 @@ function SuggestionList({
               Lịch sử
             </button>
             <button
+              type="button"
               className="button subtle small"
               disabled={pending || action.assigned_to === actor.id}
               onClick={() => mutate(action, { assigned_to: actor.id })}
@@ -343,6 +370,7 @@ function SuggestionList({
             </button>
             {nextStates[action.status]?.includes("cancelled") && (
               <button
+                type="button"
                 className="button subtle small"
                 disabled={pending}
                 onClick={() => change(action, "cancelled")}
@@ -361,48 +389,11 @@ function SuggestionList({
       </article>
     );
   };
+  const totalCount = counts
+    ? Object.values(counts).reduce((sum, count) => sum + count, 0)
+    : null;
   return (
     <>
-      <div className="stats-grid five">
-        <Stat
-          label="Tổng đề xuất"
-          value={
-            counts
-              ? Object.values(counts).reduce((sum, count) => sum + count, 0)
-              : "—"
-          }
-          note="Công việc và đề xuất đã lưu"
-          icon="sparkles"
-        />
-        <Stat
-          label="Mới phát hiện"
-          value={counts ? (counts.proposed ?? 0) : "—"}
-          note="Chờ duyệt hành động"
-          tone="pink"
-        />
-        <Stat
-          label="Đang theo dõi"
-          value={
-            counts ? (counts.accepted ?? 0) + (counts.in_progress ?? 0) : "—"
-          }
-          note="Đã chấp nhận / đang làm"
-          tone="blue"
-          icon="clock"
-        />
-        <Stat
-          label="Đã hoàn thành"
-          value={counts ? (counts.completed ?? 0) : "—"}
-          note="Hoàn thành việc, chưa đo hiệu quả"
-          tone="green"
-          icon="check"
-        />
-        <Stat
-          label="Đã từ chối"
-          value={counts ? (counts.rejected ?? 0) : "—"}
-          note="Giữ nguyên bằng chứng"
-          tone="gray"
-        />
-      </div>
       <Panel className="filters">
         <div className="filter-row">
           <div className="search-field">
@@ -436,6 +427,7 @@ function SuggestionList({
           </select>
           <div className="segmented">
             <button
+              type="button"
               aria-pressed={!kanban}
               className={!kanban ? "selected" : ""}
               onClick={() => setKanban(false)}
@@ -444,6 +436,7 @@ function SuggestionList({
               Danh sách
             </button>
             <button
+              type="button"
               aria-pressed={kanban}
               className={kanban ? "selected" : ""}
               onClick={() => setKanban(true)}
@@ -453,6 +446,7 @@ function SuggestionList({
             </button>
           </div>
           <button
+            type="button"
             className="button primary"
             disabled={!summary?.has_analyses}
             onClick={() => {
@@ -464,8 +458,43 @@ function SuggestionList({
             Thêm công việc
           </button>
         </div>
+        <div className="quick-pills" role="tablist" aria-label="Bộ lọc nhanh">
+          {[
+            { value: "", label: "Tất cả", count: totalCount, dot: "" },
+            { value: "proposed", label: "Chờ duyệt", count: counts?.proposed ?? null, dot: actionColor("proposed") },
+            { value: "accepted", label: "Đã chấp nhận", count: counts?.accepted ?? null, dot: actionColor("accepted") },
+            { value: "in_progress", label: "Đang thực hiện", count: counts?.in_progress ?? null, dot: actionColor("in_progress") },
+            { value: "completed", label: "Đã hoàn thành", count: counts?.completed ?? null, dot: actionColor("completed") },
+            { value: "rejected", label: "Đã từ chối", count: counts?.rejected ?? null, dot: actionColor("rejected") },
+          ].map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab.value}
+              className={`quick-pill${filter === tab.value ? " active" : ""}`}
+              onClick={() => {
+                setFilter(tab.value);
+                setPage(1);
+              }}
+            >
+              {tab.dot && (
+                <span
+                  className="pill-dot"
+                  style={{ background: tab.dot }}
+                  aria-hidden="true"
+                />
+              )}
+              {tab.label}
+              {tab.count !== null && (
+                <span className="pill-count">{tab.count}</span>
+              )}
+            </button>
+          ))}
+        </div>
         <div className="filter-chips live-category-chips">
           <button
+            type="button"
             className={!category ? "selected" : ""}
             onClick={() => {
               setCategory("");
@@ -476,6 +505,7 @@ function SuggestionList({
           </button>
           {(summary?.types ?? []).map((type) => (
             <button
+              type="button"
               key={type}
               className={category === type ? "selected" : ""}
               onClick={() => {
@@ -538,27 +568,86 @@ function SuggestionList({
               </div>
             </div>
             {kanban ? (
-              <div className="kanban">
-                {Object.entries(actionLabels).map(([status, label]) => {
-                  const column = visible.filter((row) => row.status === status);
-                  return (
-                    <section
-                      className="kanban-column"
-                      key={status}
-                      style={{ borderTop: `3px solid ${actionColor(status)}` }}
-                    >
-                      <h3 style={{ color: actionColor(status) }}>
-                        {label}
-                        <span>
-                          {column.length} /{" "}
-                          {current.matched_status_counts[status] ?? 0}
-                        </span>
-                      </h3>
-                      {column.map(renderCard)}
-                    </section>
-                  );
-                })}
-              </div>
+              filter === "rejected" || filter === "cancelled" ? (
+                <div className="grid-two">{visible.map(renderCard)}</div>
+              ) : (
+                <>
+                  <div className="kanban kanban-three">
+                    {[
+                      {
+                        key: "proposed",
+                        label: "1. Chờ duyệt",
+                        color: actionColor("proposed"),
+                        rows: visible.filter((row) => row.status === "proposed"),
+                        matched: current.matched_status_counts.proposed ?? 0,
+                      },
+                      {
+                        key: "doing",
+                        label: "2. Đang sửa tin đăng",
+                        color: actionColor("in_progress"),
+                        rows: visible.filter(
+                          (row) =>
+                            row.status === "accepted" ||
+                            row.status === "in_progress",
+                        ),
+                        matched:
+                          (current.matched_status_counts.accepted ?? 0) +
+                          (current.matched_status_counts.in_progress ?? 0),
+                      },
+                      {
+                        key: "completed",
+                        label: "3. Đã hoàn thành",
+                        color: actionColor("completed"),
+                        rows: visible.filter(
+                          (row) => row.status === "completed",
+                        ),
+                        matched: current.matched_status_counts.completed ?? 0,
+                      },
+                    ].map((col) => (
+                      <section
+                        className="kanban-column"
+                        key={col.key}
+                        style={{ borderTop: `3px solid ${col.color}` }}
+                      >
+                        <h3 style={{ color: col.color }}>
+                          {col.label}
+                          <span>
+                            {col.rows.length} / {col.matched}
+                          </span>
+                        </h3>
+                        {col.rows.map(renderCard)}
+                      </section>
+                    ))}
+                  </div>
+                  {visible.some(
+                    (row) =>
+                      row.status === "rejected" || row.status === "cancelled",
+                  ) && (
+                    <details className="audit-details" style={{ marginTop: "14px" }}>
+                      <summary>
+                        Xem việc đã từ chối / đã hủy (
+                        {
+                          visible.filter(
+                            (row) =>
+                              row.status === "rejected" ||
+                              row.status === "cancelled",
+                          ).length
+                        }
+                        )
+                      </summary>
+                      <div className="grid-two" style={{ marginTop: "12px" }}>
+                        {visible
+                          .filter(
+                            (row) =>
+                              row.status === "rejected" ||
+                              row.status === "cancelled",
+                          )
+                          .map(renderCard)}
+                      </div>
+                    </details>
+                  )}
+                </>
+              )
             ) : (
               <div className="grid-two">{visible.map(renderCard)}</div>
             )}
@@ -578,8 +667,12 @@ function SuggestionList({
       </div>
       {editor && (
         <Modal
-          title="Sửa / quyết định công việc"
-          onClose={() => !pending && setEditor(null)}
+          title={rejecting ? "Từ chối đề xuất" : "Sửa / quyết định công việc"}
+          onClose={() => {
+            if (pending) return;
+            setEditor(null);
+            setError("");
+          }}
         >
           <form className="connected-form" onSubmit={save}>
             <label>
@@ -623,23 +716,50 @@ function SuggestionList({
                   />{" "}
                   Từ chối công việc
                 </label>
-                <label>
-                  Lý do từ chối
-                  <textarea name="decision_reason" required={rejecting} />
-                </label>
+                {rejecting && (
+                  <label>
+                    Lý do từ chối
+                    <textarea name="decision_reason" required />
+                  </label>
+                )}
               </>
             )}
-            {error && <ErrorPopup message={error} />}
-            <button className="button primary" disabled={pending}>
-              {pending ? "Đang lưu…" : "Lưu công việc"}
-            </button>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="popup-buttons">
+              <button
+                type="button"
+                className="button subtle"
+                disabled={pending}
+                onClick={() => {
+                  setEditor(null);
+                  setError("");
+                }}
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="button primary"
+                disabled={pending}
+              >
+                {pending ? "Đang lưu…" : "Lưu công việc"}
+              </button>
+            </div>
           </form>
         </Modal>
       )}
       {adding && (
         <Modal
           title="Thêm công việc từ kết quả đã lưu"
-          onClose={() => !pending && setAdding(false)}
+          onClose={() => {
+            if (pending) return;
+            setAdding(false);
+            setError("");
+          }}
         >
           <form className="connected-form" onSubmit={create}>
             <ActionAnalysisPicker />
@@ -655,10 +775,31 @@ function SuggestionList({
               Công việc thủ công được ghi rõ nguồn; không tự tạo kết luận mô
               hình.
             </p>
-            {error && <ErrorPopup message={error} />}
-            <button className="button primary" disabled={pending}>
-              Tạo công việc
-            </button>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="popup-buttons">
+              <button
+                type="button"
+                className="button subtle"
+                disabled={pending}
+                onClick={() => {
+                  setAdding(false);
+                  setError("");
+                }}
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="button primary"
+                disabled={pending}
+              >
+                {pending ? "Đang tạo…" : "Tạo công việc"}
+              </button>
+            </div>
           </form>
         </Modal>
       )}

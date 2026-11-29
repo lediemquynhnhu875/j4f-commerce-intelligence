@@ -25,8 +25,9 @@ export async function update(
   data: Record<string, unknown>,
 ) {
   const fields = Object.keys(data);
+  const activeProduct = table === "products" ? " AND archived_at IS NULL" : "";
   const result = await client.query(
-    `UPDATE ${table} SET ${fields.map((f, i) => `${f}=$${i + 2}`).join(",")},updated_at=now() WHERE id=$1 RETURNING *`,
+    `UPDATE ${table} SET ${fields.map((f, i) => `${f}=$${i + 2}`).join(",")},updated_at=now() WHERE id=$1${activeProduct} RETURNING *`,
     [recordId, ...Object.entries(data).map(([field, value]) => field === "image_urls" && Array.isArray(value) ? JSON.stringify(value) : value)],
   );
   if (!result.rows[0]) missing();
@@ -87,8 +88,19 @@ export async function patchCategory(
   if (!result.rows[0]) missing();
   return result.rows[0];
 }
+export async function archiveProduct(actor: Account, recordId: string) {
+  const { rows } = await pool().query(
+    `UPDATE products p SET archived_at=coalesce(p.archived_at,now()),
+      updated_at=CASE WHEN p.archived_at IS NULL THEN now() ELSE p.updated_at END
+     WHERE p.id=$2 AND ${productScope(actor, "p")} RETURNING p.id`,
+    [actor.id, recordId],
+  );
+  if (!rows[0]) missing();
+  return { id: recordId, deleted: true };
+}
+
 export async function deleteRecord(
-  table: "products" | "categories",
+  table: "categories",
   recordId: string,
 ) {
   const result = await pool().query(
@@ -162,10 +174,15 @@ export interface ProductFilters {
   maxPrice?: number;
   minSold?: number;
   minRating?: number;
+  archivedOnly?: boolean;
 }
 
 function productFilters(filters: ProductFilters, actor: Account, catalogSearch = false) {
-  const conditions: string[] = ["$1::bigint IS NOT NULL",productScope(actor)];
+  const conditions = [
+    "$1::bigint IS NOT NULL",
+    productScope(actor),
+    filters.archivedOnly ? "archived_at IS NOT NULL" : "archived_at IS NULL",
+  ];
   const args: unknown[] = [actor.id];
   let idx = 2;
 

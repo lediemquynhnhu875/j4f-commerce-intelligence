@@ -21,6 +21,12 @@ The synchronous pilot reuses saved-result tables. Durable processing states,
 cloud acceptance on the team's artifact and the original evaluation gates remain
 open.
 
+For Render Free cold starts, the backend allows up to 90 seconds for inference.
+The Vercel proxy allows 165 seconds for the analysis call, including possible
+backend startup, within a 180-second function duration. Other API requests keep
+their 15-second proxy timeout. Unexpected upstream status codes are logged
+without credentials or product data.
+
 ## Technical Context
 
 **Language/Version**: TypeScript for web; Python >=3.11 for ML/service. Existing test attempt used Python3.12.4. Pin compatible Node LTS/library versions at setup.
@@ -35,7 +41,7 @@ open.
 
 **Project Type**: Existing Python ML pipeline plus one full-stack Next.js app and model service.
 
-**Performance Goals**: Prioritize measurable correctness and bounded handling; no unsupported latency/concurrency guarantee. F004 proposes configurable30s inference timeout, F002 bounds catalog pages at100; measure real workloads before setting SLOs.
+**Performance Goals**: Prioritize measurable correctness and bounded handling; no unsupported latency/concurrency guarantee. F004 bounds the deployed pilot's inference wait as documented above, F002 bounds catalog pages at100; measure real workloads before setting SLOs.
 
 **Constraints**: No application implementation in this request; preserve ML; server-side ownership; frozen evidence; no forecasts/causal guarantees or fabricated human results.
 

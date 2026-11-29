@@ -1,4 +1,4 @@
-// Sellens - current PostgreSQL schema on Neon through migration 005_store_stats
+// Sellens - current PostgreSQL schema on Neon through migration 007_archive_products
 // Paste this file into the DBML editor at dbdiagram.io.
 // PostgreSQL CHECK constraints, DESC and partial indexes are recorded in comments for DBML editor compatibility.
 // Apply database changes through the migration SQL.
@@ -76,10 +76,11 @@ Table products {
   updated_at timestamptz [not null, default: `now()`]
   source_system varchar(50)
   source_product_id varchar(100)
-  video_url text
-  image_urls jsonb
+  video_url text [note: 'URL video được lưu khi có trong dữ liệu nhập.']
+  image_urls jsonb [note: 'Mảng URL ảnh được lưu khi có trong dữ liệu nhập.']
   media_source_json jsonb
   store_id bigint [not null]
+  archived_at timestamptz [note: 'NULL khi còn trong danh mục. Có giá trị khi đã lưu trữ.']
   // CONSTRAINT products_image_urls_array CHECK (image_urls IS NULL OR jsonb_typeof(image_urls) = 'array'::text)
   // CONSTRAINT products_media_source_object CHECK (media_source_json IS NULL OR jsonb_typeof(media_source_json) = 'object'::text)
   // CONSTRAINT products_name_check CHECK (length(TRIM(BOTH FROM name)) > 0)
@@ -99,7 +100,7 @@ Table products {
   // Trigger: immutable_product_store
   // Trigger: track_product_stats
 
-  Note: 'Trạng thái sản phẩm hiện tại và dữ liệu đã nhập theo cửa hàng.'
+  Note: 'Dữ liệu sản phẩm theo cửa hàng. Xóa khỏi danh mục ghi archived_at và giữ lịch sử phân tích cùng đề xuất đã lưu.'
 }
 
 Table analysis_runs {
@@ -216,16 +217,16 @@ Table action_history {
 
 Table store_stats {
   store_id bigint [pk, not null]
-  product_count integer [not null, default: 0]
-  saved_analysis_count integer [not null, default: 0]
+  product_count integer [not null, default: 0, note: 'Đếm sản phẩm còn trong danh mục.']
+  saved_analysis_count integer [not null, default: 0, note: 'Đếm kết quả đã lưu, kể cả của sản phẩm đã lưu trữ.']
   analyzed_product_count integer [not null, default: 0]
   reference_product_count integer [not null, default: 0]
   review_product_count integer [not null, default: 0]
   ml_product_count integer [not null, default: 0]
   open_suggestion_count integer [not null, default: 0]
   in_progress_count integer [not null, default: 0]
-  pending_review_count integer [not null, default: 0, note: 'Đếm đề xuất proposed ở mốc mới nhất của từng sản phẩm.']
-  proposed_count integer [not null, default: 0, note: 'Đếm đề xuất proposed trên mọi lần phân tích của cửa hàng.']
+  pending_review_count integer [not null, default: 0, note: 'Đếm đề xuất proposed ở mốc mới nhất của từng sản phẩm còn trong danh mục.']
+  proposed_count integer [not null, default: 0, note: 'Đếm đề xuất proposed trên mọi lần phân tích của các sản phẩm còn trong danh mục.']
   category_counts jsonb [not null, default: `'{}'::jsonb`]
   status_counts jsonb [not null, default: `'{}'::jsonb`]
   legacy_status_counts jsonb [not null, default: `'{}'::jsonb`]
@@ -269,7 +270,7 @@ Table store_current_analysis {
 
   // Partial index: CREATE INDEX store_current_analysis_priority ON public.store_current_analysis USING btree (store_id, COALESCE(priority_score, ('-1'::integer)::numeric) DESC, analysis_id) WHERE (open_count > 0)
 
-  Note: 'Một dòng mỗi sản phẩm đã phân tích, chọn theo analyzed_at DESC, id DESC.'
+  Note: 'Một dòng mỗi sản phẩm còn trong danh mục đã phân tích, chọn theo analyzed_at DESC, id DESC.'
 }
 
 Table sellens_sessions {

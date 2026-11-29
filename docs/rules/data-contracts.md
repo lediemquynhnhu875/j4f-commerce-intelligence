@@ -302,6 +302,10 @@ successful run and 200 when replaying the same key and snapshot, with
 `{data:{id,status,reused}}`. Snapshot changes cause 409. Failed calls return
 controlled 4xx/5xx responses without a saved result. Any existing product
 analysis remains available. Import preview and commit do not invoke ML.
+The backend bounds the ML call at 90 seconds. Upstream 401 maps to HTTP 502
+with `ML_AUTH_FAILED`, upstream 403 maps to HTTP 503 with `ML_UNAVAILABLE`,
+and an expired inference wait maps to HTTP 504 with `ML_TIMEOUT`. The frontend
+proxy bounds the analysis call at 165 seconds.
 
 Backend sends a separate, bearer-authenticated `POST /v1/infer` request with
 `schema_version: "sellens-inference-v1"`. Allowed product fields are name,
@@ -343,6 +347,20 @@ technical `versions`. `analysis_requests` and `running_requests` are null until
 job tracking exists. Detailed customer product/category/analysis/action routes
 return 403 for Admin. Correct-password suspended login returns
 `403 ACCOUNT_SUSPENDED`; wrong credentials remain 401.
+
+## Store-owner product archive
+
+`DELETE /api/v1/products/:id` is owner-scoped and sets `products.archived_at`.
+A repeated request returns the same success for the owning active store.
+`GET /api/v1/products` lists active products by default and accepts `archived=true`
+for archived products. Direct product and saved history reads remain owner-scoped.
+
+Archived products are excluded from active store counts, overview priorities
+and suggestion cards. Their original analyses, suggestions and work history
+are retained. Archived products cannot be edited, analyzed again or assigned
+new work. A reimport with an archived SKU creates a new active record; only
+active records participate in matching. Apply migration 007 before backend
+deployment.
 
 ## Saved analysis timeline — 2026-11-18
 
@@ -435,3 +453,16 @@ current date by default. Explicit analysis IDs select results within that range.
 - `GET /api/v1/analyses?view=picker` returns paged IDs and product names for
   the add-work dialog. Optional search matches product name or analysis ID.
   The default action and analysis endpoints retain their existing contracts.
+
+
+## Workspace and Admin notifications
+
+- `GET /api/v1/workspace/notifications` is owner-scoped (`reviewer` only; Admin
+  receives `403 STORE_DATA_PRIVATE`) and returns `{declined, pending_reanalysis,
+  completed, ml_configured}` derived from persisted store analyses and active
+  products (`archived_at IS NULL`). `declined` compares the latest saved
+  analysis against the immediately preceding saved analysis; `pending_reanalysis`
+  flags unanalyzed products or products updated after their latest analysis.
+- `GET /api/v1/admin/notifications` requires active Admin authorization and
+  returns aggregate `{ml_configured, suspended_accounts, recent_batches}`
+  without disclosing individual customer products or suggestions.

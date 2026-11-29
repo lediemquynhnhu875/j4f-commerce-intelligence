@@ -20,7 +20,7 @@ export async function listAnalysisChoices(page: number, limit: number, search: s
     `WITH matched AS MATERIALIZED (
       SELECT a.id AS id, p.name AS product_name
       FROM product_analyses a JOIN products p ON p.id=a.product_id
-      WHERE ${productScope(actor,"p")}
+      WHERE ${productScope(actor,"p")} AND p.archived_at IS NULL
         AND ($2='' OR strpos(lower(p.name || ' ' || a.id::text),lower($2))>0)
     )
     SELECT coalesce((
@@ -42,7 +42,7 @@ export async function createAnalysis(
 ) {
   return transaction(async (client) => {
     const result = await client.query(
-      "SELECT * FROM products WHERE id=$1 FOR SHARE",
+      "SELECT * FROM products WHERE id=$1 AND archived_at IS NULL FOR SHARE",
       [data.product_id],
     );
     if (!result.rows[0]) missing();
@@ -106,7 +106,7 @@ export async function analysisWorkspace(
 ) {
   const lookup = productId ? "AND p.id=$2" : analysisId
     ? "AND p.id=(SELECT product_id FROM product_analyses WHERE id=$2)"
-    : `ORDER BY EXISTS (
+    : `AND p.archived_at IS NULL ORDER BY EXISTS (
         SELECT 1 FROM product_analyses a WHERE a.product_id=p.id AND a.status_schema_version='ml_v2'
       ) DESC, p.id LIMIT 1`;
   const selection = productId ?? analysisId;

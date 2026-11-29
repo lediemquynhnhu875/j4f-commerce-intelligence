@@ -303,6 +303,7 @@ export const productFilterSchema = z.object({
   status: z.string().max(80).optional(),
   sort: z.enum(["price", "sales"]).optional(),
   concluded_only: z.enum(["true", "false"]).optional(),
+  archived: z.enum(["true", "false"]).optional(),
   search: z.string().max(200).optional(),
   category_id: id.optional(),
   min_price: z.coerce.number().min(0).optional(),

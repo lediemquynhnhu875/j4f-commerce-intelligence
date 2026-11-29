@@ -17,7 +17,7 @@ async function prepare(items: unknown, actor: Account, db: DB) {
     );
   const store = await ownStore(actor, db);
   const existing = await db.query(
-    "SELECT id,source_product_id,name FROM products WHERE store_id=$1",
+    "SELECT id,source_product_id,name FROM products WHERE store_id=$1 AND archived_at IS NULL",
     [store.id],
   );
   const categories = await db.query("SELECT id,name FROM categories");

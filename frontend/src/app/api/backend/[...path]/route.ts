@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 const SESSION = "sellens-session";
 type Context = { params: Promise<{ path: string[] }> };
@@ -54,6 +54,7 @@ async function proxy(request: Request, context: Context) {
     headers["Content-Type"] =
       request.headers.get("content-type") ?? "application/json";
   }
+  const signal = AbortSignal.timeout(analyzesProduct ? 165_000 : 15_000);
   try {
     const base = process.env.BACKEND_API_URL ?? "http://127.0.0.1:3001/api/v1";
     const target = `${base.replace(/\/$/, "")}/${path.map(encodeURIComponent).join("/")}${new URL(request.url).search}`;
@@ -63,7 +64,7 @@ async function proxy(request: Request, context: Context) {
       body,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(analyzesProduct ? 45000 : 15000),
+      signal,
     });
     const payload = await upstream.json();
     const isLogin = path.join("/") === "auth/login";
@@ -92,6 +93,8 @@ async function proxy(request: Request, context: Context) {
       response.cookies.delete(SESSION);
     return response;
   } catch {
+    if (analyzesProduct && signal.aborted)
+      return error(504, "ANALYSIS_TIMEOUT", "Phân tích phản hồi quá lâu. Vui lòng thử lại.");
     return error(
       503,
       "BACKEND_UNAVAILABLE",
