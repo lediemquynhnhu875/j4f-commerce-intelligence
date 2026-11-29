@@ -50,7 +50,7 @@ async function readProduct(db: DB, actor: Account, productId: string, sessionHas
       p.original_price,p.quantity_sold,p.rating_average,p.review_count,p.number_of_images,
       p.has_video,p.sales_scope,p.sales_label_verified,p.observed_at,p.source_product_id,p.updated_at
       FROM products p LEFT JOIN categories c ON c.id=p.category_id
-      WHERE p.id=$1 AND p.store_id=$2 ${sessionHash ? "FOR SHARE OF p" : ""}`,
+      WHERE p.id=$1 AND p.store_id=$2 AND p.archived_at IS NULL ${sessionHash ? "FOR SHARE OF p" : ""}`,
     [productId, store.id],
   );
   if (!product) missing();

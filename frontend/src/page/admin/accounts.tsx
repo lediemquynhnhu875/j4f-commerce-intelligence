@@ -53,25 +53,73 @@ function AccountsList({
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const inFlight = useRef(new Set<string>());
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Account | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const fullName = String(form.get("full_name")).trim();
+    const email = String(form.get("email")).trim();
+    if (!fullName) {
+      setError("Vui lòng nhập họ tên.");
+      return;
+    }
     setPending(true);
     setError("");
     try {
       await api("admin/accounts", {
         method: "POST",
         body: JSON.stringify({
-          full_name: form.get("full_name"),
-          email: form.get("email"),
+          full_name: fullName,
+          email,
           password: form.get("password"),
           role: form.get("role"),
         }),
       });
       setAdding(false);
       popup.notify("Đã tạo tài khoản và thiết lập quyền truy cập.");
+      refresh();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
+  async function saveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+    const form = new FormData(event.currentTarget);
+    const fullName = String(form.get("full_name")).trim();
+    const password = String(form.get("password") ?? "");
+    const role = String(form.get("role")) as "user" | "admin";
+    if (!fullName) {
+      setError("Vui lòng nhập họ tên.");
+      return;
+    }
+    if (password && password.length < 12) {
+      setError("Mật khẩu mới phải có tối thiểu 12 ký tự.");
+      return;
+    }
+    const payload: Record<string, unknown> = { full_name: fullName, role };
+    if (password) payload.password = password;
+    setPending(true);
+    setError("");
+    try {
+      const result = await api<{ data: Account }>(
+        `admin/accounts/${editing.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        },
+      );
+      setOverrides((rows) => ({ ...rows, [editing.id]: result.data }));
+      setEditing(null);
+      popup.notify(
+        password
+          ? "Đã cập nhật tài khoản và đặt lại mật khẩu."
+          : "Đã cập nhật thông tin tài khoản.",
+      );
       refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -124,6 +172,7 @@ function AccountsList({
         subtitle="Mỗi tài khoản User được gắn với một cửa hàng riêng"
         action={
           <button
+            type="button"
             className="button primary"
             onClick={() => {
               setAdding(true);
@@ -151,6 +200,39 @@ function AccountsList({
             <option value="suspended">Tạm khóa</option>
           </select>
         </AdminListSearch>
+        <div
+          className="quick-pills"
+          role="tablist"
+          aria-label="Bộ lọc nhanh"
+          style={{ marginTop: "0", marginBottom: "14px" }}
+        >
+          {[
+            { value: "", label: "Tất cả", dot: "" },
+            { value: "active", label: "Hoạt động", dot: "#10b981" },
+            { value: "suspended", label: "Tạm khóa", dot: "#ef4444" },
+          ].map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              role="tab"
+              aria-selected={status === tab.value}
+              className={`quick-pill${status === tab.value ? " active" : ""}`}
+              onClick={() => {
+                setStatus(tab.value);
+                list.setPage(1);
+              }}
+            >
+              {tab.dot && (
+                <span
+                  className="pill-dot"
+                  style={{ background: tab.dot }}
+                  aria-hidden="true"
+                />
+              )}
+              {tab.label}
+            </button>
+          ))}
+        </div>
         {list.error && <ErrorPopup message={list.error} />}
         {!list.result && !list.error && (
           <p role="status">Đang tải tài khoản…</p>
@@ -186,19 +268,33 @@ function AccountsList({
                       </Badge>
                     </td>
                     <td>
-                      <button
-                        className="button subtle small"
-                        disabled={
-                          pendingIds.has(account.id) || account.id === actor.id
-                        }
-                        onClick={() => toggle(account)}
-                      >
-                        {pendingIds.has(account.id)
-                          ? "Đang lưu…"
-                          : account.is_active
-                            ? "Tạm khóa"
-                            : "Kích hoạt"}
-                      </button>
+                      <div className="catalog-row-actions">
+                        <button
+                          type="button"
+                          className="button subtle small"
+                          disabled={pendingIds.has(account.id)}
+                          onClick={() => {
+                            setEditing(account);
+                            setError("");
+                          }}
+                        >
+                          Sửa / Đổi MK
+                        </button>
+                        <button
+                          type="button"
+                          className="button subtle small"
+                          disabled={
+                            pendingIds.has(account.id) || account.id === actor.id
+                          }
+                          onClick={() => toggle(account)}
+                        >
+                          {pendingIds.has(account.id)
+                            ? "Đang lưu…"
+                            : account.is_active
+                              ? "Tạm khóa"
+                              : "Kích hoạt"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -217,7 +313,11 @@ function AccountsList({
       {adding && (
         <Modal
           title="Tạo tài khoản"
-          onClose={() => !pending && setAdding(false)}
+          onClose={() => {
+            if (pending) return;
+            setAdding(false);
+            setError("");
+          }}
         >
           <form className="connected-form" onSubmit={create}>
             <label>
@@ -250,10 +350,104 @@ function AccountsList({
               Mật khẩu tối thiểu 12 ký tự. Tài khoản User được tạo kèm cửa hàng
               riêng.
             </p>
-            {error && <ErrorPopup message={error} />}
-            <button className="button primary" disabled={pending}>
-              Tạo tài khoản
-            </button>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="popup-buttons">
+              <button
+                type="button"
+                className="button subtle"
+                disabled={pending}
+                onClick={() => {
+                  setAdding(false);
+                  setError("");
+                }}
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="button primary"
+                disabled={pending}
+              >
+                {pending ? "Đang tạo…" : "Tạo tài khoản"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {editing && (
+        <Modal
+          title="Sửa thông tin & mật khẩu"
+          onClose={() => {
+            if (pending) return;
+            setEditing(null);
+            setError("");
+          }}
+        >
+          <form
+            className="connected-form"
+            key={editing.id}
+            onSubmit={saveEdit}
+          >
+            <label>
+              Email
+              <input value={editing.email} disabled />
+            </label>
+            <label>
+              Họ tên
+              <input
+                name="full_name"
+                maxLength={150}
+                required
+                defaultValue={editing.full_name}
+              />
+            </label>
+            <label>
+              Vai trò
+              <select name="role" defaultValue={editing.role}>
+                <option value="user">User</option>
+                <option value="admin">Admin</option>
+              </select>
+            </label>
+            <label>
+              Mật khẩu mới (để trống nếu giữ nguyên)
+              <input
+                name="password"
+                type="password"
+                minLength={12}
+                maxLength={128}
+                autoComplete="new-password"
+                placeholder="Tối thiểu 12 ký tự"
+              />
+            </label>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="popup-buttons">
+              <button
+                type="button"
+                className="button subtle"
+                disabled={pending}
+                onClick={() => {
+                  setEditing(null);
+                  setError("");
+                }}
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="button primary"
+                disabled={pending}
+              >
+                {pending ? "Đang lưu…" : "Lưu thay đổi"}
+              </button>
+            </div>
           </form>
         </Modal>
       )}

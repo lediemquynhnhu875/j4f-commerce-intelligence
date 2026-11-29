@@ -121,3 +121,11 @@ F002/T014 amendment on `remove_demo`. Move search, filters, ordering and
 latest timestamp and ID determine its status. Return action titles only for the
 requested rows. Keep JSON export available on demand. Measure the deployed
 route under larger stores before changing indexes or maintaining summary data.
+
+## Store-owner product archive
+
+The F002/T014 catalog action uses the product DELETE endpoint to archive an
+owned product. Active inventory and current suggestions exclude archived
+products. Users can read saved results from the archived catalog. Migration
+007 adds the timestamp and maintains current store projections. Apply it
+before deploying the new backend. See [ADR 0013](../../docs/decisions/0013-store-product-archive.md).

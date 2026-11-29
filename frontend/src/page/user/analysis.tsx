@@ -11,7 +11,7 @@ import {
   quantity,
   productCode,
 } from "@/lib/analysis-presentation";
-import { Badge, Empty, Icon, Panel, Stat } from "@/components/ui";
+import { Badge, Empty, Icon, Panel } from "@/components/ui";
 import {
   AnalysisTimeline,
   useAnalysisDateRange,
@@ -238,7 +238,12 @@ function AnalysisEvidence({
     : [];
   const comparison = analysis?.comparison_json ?? {};
   const undecided = isInsufficient(analysis?.status);
-  const maximum = Math.max(Number(observed ?? 0), Number(reference ?? 0), 1);
+  const benchMax = Math.max(
+    Number(observed ?? 0),
+    Number(reference ?? 0),
+    Number(analysis?.prediction_upper ?? 0),
+    1,
+  );
   const title =
     typeof input.product_name === "string"
       ? input.product_name
@@ -274,12 +279,14 @@ function AnalysisEvidence({
           {(analysis || hasAnalysis !== true) && (
             <StatusBadge status={analysis?.status} />
           )}
+          {product.archived_at && <span className="badge gray">Đã lưu trữ</span>}
         </div>
         <div className="analysis-product-actions">
-          {current && (
+          {current && !product.archived_at && (
             <RunAnalysisButton
               key={product.id}
               productId={product.id}
+              productName={title}
               onAnalyzed={() => {
                 const url = new URL(window.location.href);
                 url.searchParams.set("product", product.id);
@@ -294,6 +301,7 @@ function AnalysisEvidence({
             Chọn sản phẩm khác
           </Link>
           <button
+            type="button"
             className="button subtle"
             disabled={!analysis}
             onClick={() =>
@@ -309,6 +317,99 @@ function AnalysisEvidence({
           </button>
         </div>
       </div>
+      {analysis && (
+        <div className="diagnosis">
+          <span className="tile-icon pink">
+            <Icon name="sparkles" />
+          </span>
+          <div>
+            <span className="eyebrow">CHẨN ĐOÁN HIỆU QUẢ BÁN HÀNG</span>
+            <h3>{analysisLabels[analysis.status] ?? analysis.status}</h3>
+            <p>
+              {typeof analysis.evidence_json?.explanation === "string"
+                ? analysis.evidence_json.explanation
+                : "Xem bằng chứng đối chiếu và các bước khắc phục đề xuất bên dưới."}
+            </p>
+            <div className="diagnosis-metrics-strip">
+              <span>
+                Số bán của shop: <strong>{quantity(observed)} đơn</strong>
+              </span>
+              <span>
+                Mức tham chiếu nhóm:{" "}
+                <strong>
+                  {reference === null ? "Chưa đủ cơ sở" : `${quantity(reference)} đơn`}
+                </strong>
+              </span>
+              {analysis.prediction_lower != null &&
+                analysis.prediction_upper != null && (
+                  <span>
+                    Khoảng phổ biến:{" "}
+                    <strong>
+                      {quantity(analysis.prediction_lower)} –{" "}
+                      {quantity(analysis.prediction_upper)} đơn
+                    </strong>
+                  </span>
+                )}
+            </div>
+            {(observed != null || reference != null) && (
+              <div className="benchmark-box">
+                <div className="benchmark-labels">
+                  <span>
+                    <strong style={{ color: "#f43f5e" }}>●</strong> Của shop:{" "}
+                    <strong>{quantity(observed)} đơn</strong>
+                  </span>
+                  <span>
+                    <strong style={{ color: "#8b5cf6" }}>●</strong> Mức tham
+                    chiếu nhóm:{" "}
+                    <strong>
+                      {reference === null
+                        ? "Chưa đủ cơ sở"
+                        : `${quantity(reference)} đơn`}
+                    </strong>
+                    {analysis.sales_gap !== null && (
+                      <>
+                        {" "}
+                        ({Number(analysis.sales_gap) > 0 ? "+" : ""}
+                        {quantity(analysis.sales_gap)} đơn)
+                      </>
+                    )}
+                  </span>
+                </div>
+                <div className="benchmark-track" aria-hidden="true">
+                  {analysis.prediction_lower != null &&
+                    analysis.prediction_upper != null && (
+                      <span
+                        className="benchmark-range"
+                        style={{
+                          left: `${Math.min(100, Math.max(0, (Number(analysis.prediction_lower) / benchMax) * 100))}%`,
+                          width: `${Math.min(100, Math.max(4, ((Number(analysis.prediction_upper) - Math.max(0, Number(analysis.prediction_lower))) / benchMax) * 100))}%`,
+                        }}
+                      />
+                    )}
+                  {reference !== null && (
+                    <span
+                      className="benchmark-marker reference"
+                      style={{
+                        left: `${Math.min(100, Math.max(0, (Number(reference) / benchMax) * 100))}%`,
+                      }}
+                    />
+                  )}
+                  {observed !== null && (
+                    <span
+                      className="benchmark-marker observed"
+                      style={{
+                        left: `${Math.min(100, Math.max(0, (Number(observed) / benchMax) * 100))}%`,
+                      }}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          <StatusBadge status={analysis.status}>Kết quả đang xem</StatusBadge>
+        </div>
+      )}
+      {analysis && undecided && <InsufficientReason analysis={analysis} />}
       {hasAnalysis !== false && (
         <AnalysisTimeline
           rows={inRange}
@@ -338,6 +439,96 @@ function AnalysisEvidence({
         />
       ) : (
         <>
+          <Panel
+            title="Nguyên nhân chính & Cách khắc phục"
+            subtitle="Mỗi đề xuất đều đi kèm bằng chứng cụ thể từ dữ liệu đối chiếu"
+          >
+            <div className="root-cause-grid">
+              {suggestions.map((row, index) => {
+                const matchedItem = items.find((item) =>
+                  metricActionTypes[String(item.metric)]?.includes(row.type),
+                );
+                const rawPriority = String(
+                  row.original_suggestion_json.priority ?? "",
+                ).toLowerCase();
+                const severity =
+                  rawPriority === "high" || rawPriority === "1"
+                    ? "high"
+                    : rawPriority === "low"
+                      ? "good"
+                      : index === 0
+                        ? "high"
+                        : "medium";
+                return (
+                  <article
+                    className={`root-cause-card ${severity}`}
+                    id={`analysis-action-${row.id}`}
+                    tabIndex={-1}
+                    key={row.id}
+                  >
+                    <div className="root-cause-head">
+                      <Badge tone={actionTones[row.type] ?? "purple"}>
+                        {actionTypeLabels[row.type] ?? row.type}
+                      </Badge>
+                      <Badge
+                        tone={
+                          severity === "high"
+                            ? "red"
+                            : severity === "medium"
+                              ? "amber"
+                              : "green"
+                        }
+                      >
+                        {severity === "high"
+                          ? "Ưu tiên cao"
+                          : severity === "medium"
+                            ? "Cần kiểm tra"
+                            : "Gợi ý bổ sung"}
+                      </Badge>
+                    </div>
+                    <h3>{row.title}</h3>
+                    <div className="root-cause-compare">
+                      {matchedItem && (
+                        <span>
+                          Shop: <strong>{value(matchedItem.observed)}</strong> · Nhóm
+                          tương đồng: <strong>{peerValue(matchedItem)}</strong>
+                        </span>
+                      )}
+                      <span>
+                        <strong>Bằng chứng:</strong>{" "}
+                        {String(
+                          row.original_suggestion_json.evidence ??
+                            row.information_needed ??
+                            "Chưa có",
+                        )}
+                      </span>
+                    </div>
+                    <div className="root-cause-tip">
+                      <strong>Cách khắc phục:</strong>{" "}
+                      {String(
+                        row.original_suggestion_json.hypothesis ??
+                          row.description ??
+                          "Chưa có",
+                      )}
+                    </div>
+                    <Link
+                      className="button primary small root-cause-cta"
+                      href={`/user/suggestions?analysis=${analysis.id}`}
+                    >
+                      Đưa vào danh sách việc cần làm{" "}
+                      <Icon name="arrow" size={14} />
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+            {!suggestions.length && (
+              <Empty
+                title="Không có đề xuất trong kết quả này"
+                description="Hệ thống chỉ tạo đề xuất khi có đủ bằng chứng đối chiếu rõ ràng."
+              />
+            )}
+          </Panel>
           <Panel
             title="Bằng chứng quan sát"
             subtitle={`Đang xem kết quả lúc ${analysisTime.format(new Date(analysis.analyzed_at))}`}
@@ -424,170 +615,24 @@ function AnalysisEvidence({
               />
             )}
           </Panel>
-          <div className="diagnosis">
-            <span className="tile-icon pink">
-              <Icon name="sparkles" />
-            </span>
-            <div>
-              <span className="eyebrow">KẾT QUẢ TỪ ĐẦU VÀO ĐÃ ĐÓNG BĂNG</span>
-              <h3>{analysisLabels[analysis.status] ?? analysis.status}</h3>
-              <p>
-                {typeof analysis.evidence_json?.explanation === "string"
-                  ? analysis.evidence_json.explanation
-                  : "Xem bằng chứng và phạm vi của kết quả trước khi lựa chọn hành động."}
-              </p>
-            </div>
-            <StatusBadge status={analysis.status}>Kết quả đã lưu</StatusBadge>
-          </div>
-          {undecided && <InsufficientReason analysis={analysis} />}
-          <Panel title="Kết quả từ đầu vào đã đóng băng">
-            <div className="stats-grid four">
-              <Stat
-                label="Số bán khi phân tích"
-                value={quantity(observed)}
-                suffix="đơn vị"
-                note="Từ snapshot đã lưu"
-                icon="box"
-              />
-              <Stat
-                label="Tham chiếu"
-                value={quantity(reference)}
-                suffix={reference === null ? undefined : "đơn vị"}
-                note={
-                  undecided && reference === null
-                    ? "Chưa đủ cơ sở — xem lý do ở trên"
-                    : "Không phải dự báo doanh số"
-                }
-                tone="blue"
-              />
-              <Stat
-                label="Chênh lệch"
-                value={quantity(analysis.sales_gap)}
-                suffix={analysis.sales_gap === null ? undefined : "đơn vị"}
-                note="Quan sát trừ tham chiếu"
-                tone={
-                  analysis.sales_gap === null
-                    ? "gray"
-                    : Number(analysis.sales_gap) < 0
-                      ? "pink"
-                      : "green"
-                }
-              />
-              <Stat
-                label="Khoảng tham chiếu"
-                value={`${quantity(analysis.prediction_lower)} – ${quantity(analysis.prediction_upper)}`}
-                note="Khoảng tham chiếu từ mô hình"
-                tone="blue"
-              />
-            </div>
-          </Panel>
-          <Panel
-            title="Biểu đồ đối chiếu lượng bán"
-            subtitle="So sánh tại snapshot; chênh lệch không chứng minh nguyên nhân"
-          >
-            <div className="comparison-bars">
-              {[
-                { name: "Số bán quan sát", number: observed },
-                { name: "Mức bán tham chiếu", number: reference },
-              ].map((row, index) => (
-                <div key={row.name}>
-                  <div>
-                    <span>{row.name}</span>
-                    <strong>
-                      {row.number === null
-                        ? "Không khả dụng"
-                        : `${quantity(row.number)} đơn vị`}
-                    </strong>
-                  </div>
-                  <div className="comparison-track">
-                    <span
-                      className={index === 0 ? "observed" : "reference"}
-                      style={{
-                        display:
-                          row.number === null || Number(row.number) === 0
-                            ? "none"
-                            : undefined,
-                        width:
-                          row.number === null
-                            ? "0%"
-                            : `${(Number(row.number) / maximum) * 100}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Panel>
-          <Panel title="Bối cảnh & Cơ sở ghép nhóm đối chiếu">
-            <div className="context-grid">
-              <div className="tinted">
-                <small>Nhóm sản phẩm</small>
-                <strong>{analysis.product_type ?? "Chưa có nhãn"}</strong>
-              </div>
-              <div className="tinted">
-                <small>Số mẫu đối chiếu</small>
-                <strong>{quantity(comparison.peer_count)} sản phẩm</strong>
-              </div>
-              <div className="tinted">
-                <small>Giá trung vị nhóm</small>
-                <strong>
-                  {comparison.peer_median_price == null
-                    ? "—"
-                    : price(
-                        String(comparison.peer_median_price),
-                        product.currency,
-                      )}
-                </strong>
-              </div>
-              <div className="tinted">
-                <small>Chất lượng kết quả</small>
-                <strong>
-                  {analysis.config_json.quality_acceptance === true
-                    ? "Theo đánh giá của đợt chạy"
-                    : "Thử nghiệm, cần rà soát"}
-                </strong>
-              </div>
-            </div>
-          </Panel>
-          <Panel title="Giải thích kết quả phân tích">
-            <div className="grid-two">
-              {suggestions.map((row) => (
-                <div
-                  className="tinted evidence-suggestion"
-                  id={`analysis-action-${row.id}`}
-                  tabIndex={-1}
-                  key={row.id}
-                >
-                  <Badge>{actionTypeLabels[row.type] ?? row.type}</Badge>
-                  <h3>{row.title}</h3>
-                  <p>
-                    <strong>Bằng chứng:</strong>{" "}
-                    {String(
-                      row.original_suggestion_json.evidence ??
-                        row.information_needed ??
-                        "Chưa có",
-                    )}
-                  </p>
-                  <p>
-                    <strong>Giả thuyết:</strong>{" "}
-                    {String(
-                      row.original_suggestion_json.hypothesis ??
-                        row.description ??
-                        "Chưa có",
-                    )}
-                  </p>
-                </div>
-              ))}
-            </div>
-            {!suggestions.length && (
-              <Empty
-                title="Không có đề xuất trong kết quả này"
-                description="Không tự sinh hành động khi đầu ra chưa có căn cứ."
-              />
-            )}
-          </Panel>
           {undecided && <UnblockPanel analysis={analysis} />}
-          <Panel title="Phạm vi & Giới hạn phân tích">
+          <Panel title="Phạm vi, đối chiếu nhóm & Hành động tiếp theo">
+            <div className="action-banner">
+              <div>
+                <h3>Chuyển đề xuất vào bảng việc cần làm</h3>
+                <p>
+                  Chấp nhận, từ chối hoặc theo dõi tiến độ sửa tin đăng của đúng
+                  kết quả phân tích này.
+                </p>
+              </div>
+              <Link
+                className="button primary"
+                href={`/user/suggestions?analysis=${analysis.id}`}
+              >
+                <Icon name="sparkles" size={18} />
+                Xem đề xuất
+              </Link>
+            </div>
             <div className="notice">
               <Icon name="shield" />
               <span>
@@ -608,36 +653,47 @@ function AnalysisEvidence({
                 ? new Date(observedAt).toLocaleString("vi-VN")
                 : "Chưa xác định"}
             </p>
-          </Panel>
-          <Panel title="Hành động tiếp theo">
-            <div className="action-banner">
-              <div>
-                <h3>Xem đề xuất và kiểm tra bằng chứng</h3>
-                <p>
-                  Chấp nhận, từ chối hoặc theo dõi công việc của đúng kết quả
-                  này.
-                </p>
-              </div>
-              <Link
-                className="button primary"
-                href={`/user/suggestions?analysis=${analysis.id}`}
-              >
-                <Icon name="sparkles" size={18} />
-                Xem đề xuất
-              </Link>
-            </div>
-            {suggestions.map((row) => (
-              <p key={row.id}>
-                Cần xác minh:{" "}
-                {String(
-                  row.original_suggestion_json.validation_needed ??
-                    row.information_needed ??
-                    "Chưa có thông tin",
-                )}
-              </p>
-            ))}
             <details className="audit-details">
-              <summary>Thông số kết quả đã lưu</summary>
+              <summary>Xem chi tiết đối chiếu nhóm tương đồng & thông số đã lưu</summary>
+              <div className="context-grid" style={{ marginTop: "12px", marginBottom: "12px" }}>
+                <div className="tinted">
+                  <small>Nhóm sản phẩm</small>
+                  <strong>{analysis.product_type ?? "Chưa có nhãn"}</strong>
+                </div>
+                <div className="tinted">
+                  <small>Số mẫu đối chiếu</small>
+                  <strong>{quantity(comparison.peer_count)} sản phẩm</strong>
+                </div>
+                <div className="tinted">
+                  <small>Giá trung vị nhóm</small>
+                  <strong>
+                    {comparison.peer_median_price == null
+                      ? "—"
+                      : price(
+                          String(comparison.peer_median_price),
+                          product.currency,
+                        )}
+                  </strong>
+                </div>
+                <div className="tinted">
+                  <small>Chất lượng kết quả</small>
+                  <strong>
+                    {analysis.config_json.quality_acceptance === true
+                      ? "Theo đánh giá của đợt chạy"
+                      : "Thử nghiệm, cần rà soát"}
+                  </strong>
+                </div>
+              </div>
+              {suggestions.map((row) => (
+                <p key={row.id}>
+                  Cần xác minh:{" "}
+                  {String(
+                    row.original_suggestion_json.validation_needed ??
+                      row.information_needed ??
+                      "Chưa có thông tin",
+                  )}
+                </p>
+              ))}
               <p>
                 Mô hình: {analysis.model_version ?? "Chưa có"} · Quy tắc:{" "}
                 {analysis.pipeline_version} · Taxonomy:{" "}

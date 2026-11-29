@@ -1,5 +1,123 @@
 # Project State and Handoff
 
+<<<<<<< HEAD
+Updated: 2026-11-29 (Asia/Saigon).
+
+## Database diagram through migrations 006 and 007
+
+Updated `docs/architecture/sellens-current.dbml` and its schema reference for
+product media fields and `products.archived_at`. The diagram identifies the
+active-product counts and the retained analysis history. Validated the DBML
+with the dbdiagram parser.
+
+## Notification Center, UI clarity, and User/Admin CRUD upgrades
+
+Updated User and Admin interfaces, plain-language business UX, and real
+notification feeds on `refactor` (preserving existing contributor changes and
+the original Sellens palette):
+
+- Simplified navigation labels (`Tổng quan`, `Sản phẩm của tôi`, `Phân tích nguyên nhân`,
+  `Việc cần làm`), removed the sidebar `baseline` box and redundant breadcrumbs/hero
+  padding in favor of compact headers (`.page-header-compact`), and increased body
+  type readability in `frontend/src/app/globals.css`.
+- Redesigned `user/overview.tsx` with a slim `.overview-subbar`, 3 business KPIs
+  (`Sản phẩm cần chú ý ngay`, `Đề xuất chờ bạn duyệt`, `Sản phẩm đang bán tốt`),
+  interactive status/category breakdown links, and a compact 4-column priority
+  table with gradient `Xem cách cải thiện` links to `/user/analysis`.
+- Simplified `user/product.tsx` with quick filter tabs (`role="tablist"`), contextual
+  `.bulk-action-bar` (`Phân tích hàng loạt`, `Xem phân tích đã chọn`, `Bỏ chọn`)
+  shown when rows are checked, and preserved `Xem`, `Sửa`, and `Xóa` per row.
+- Added a horizontal visual benchmark track (`.benchmark-box`) inside the top
+  diagnosis card on `user/analysis.tsx`, kept `AnalysisTimeline` (`Số lượng bán ra
+  theo thời gian`) directly followed by the 3-column `.root-cause-grid` (`Nguyên
+  nhân chính & Cách khắc phục`) above the evidence table (`Bằng chứng quan sát`),
+  and tucked detailed peer context/JSON metadata inside `<details>`.
+- Simplified `user/suggestion.tsx` by moving status counts onto compact filter
+  tabs (`role="tablist"`) and defaulting to the 3-column active workflow Kanban
+  board (`1. Chờ duyệt`, `2. Đang sửa tin đăng`, `3. Đã hoàn thành`), plus a
+  collapsible footer section for rejected/cancelled items.
+- Added backend endpoints `GET /api/v1/workspace/notifications` (owner-scoped
+  declined-vs-previous analyses, updated/unanalyzed product reminders, and
+  recent live runs) and `GET /api/v1/admin/notifications` (aggregate batches,
+  suspended account count, and ML configuration readiness), documented in
+  `docs/rules/data-contracts.md` and `backend/README.md`.
+- Replaced the static notification modal with an anchored `NotificationCenter`
+  dropdown lazy-loaded on open or workspace mutation, supporting read tracking,
+  filter tabs, ordered single/batch analysis tracking with retry support, and
+  Admin system alerts; removed the technical `CONNECTED` header badge.
+- Added `ProductFormModal` (`Thêm sản phẩm` and per-row `Sửa`), sample CSV
+  download in `ImportProducts`, quick status filter tabs + `Sửa / Đổi MK` modal in
+  `admin/accounts.tsx`, status `Badge` in `admin/stores.tsx`, version highlights in
+  `admin/configuration.tsx`, and removed the two `"—"` placeholder KPI cards from
+  `admin/overview.tsx`.
+
+Verification: backend `npm run typecheck` and all 18 unit tests passed; frontend
+`npm run lint`, `npx tsc --noEmit`, `npx tsc -p tests/tsconfig.json --noEmit`,
+`npm run build`, and all 30 Playwright tests in `frontend/tests/release/` passed
+on the production build using isolated mocked API routes. Live Neon/Render
+integration checks and `backend` `npm run build` (blocked earlier by Windows
+sandbox junction permissions) remain unverified against production data.
+
+## User & Admin buttons, modals, and popups audit
+
+Audited and fixed interactive button and modal/popup behaviors across User and
+Admin screens on `refactor` (preserving existing contributor changes):
+
+- Fixed role-aware notification indicator and modal in `Header` / `LiveShell`:
+  the bell dot now appears only when User has pending proposals (`suggestionCount > 0`),
+  Admin opens a system-activity summary linking to `/admin/monitor` instead of
+  `"0 đề xuất cần duyệt"`, and the secondary button uses `"Để sau"` to avoid
+  duplicate `"Đóng"` accessible names.
+- Guarded `Modal` against duplicate `showModal()` calls and accidental close on
+  drag-out backdrop clicks; added explicit `type="button"` across non-submit
+  buttons in shell, popup, import, catalog, analysis, suggestion, auth, and
+  admin accounts views.
+- Fixed stacked `<dialog>` popups and stale modal errors in `user/suggestion.tsx`
+  and `admin/accounts.tsx`: form errors now render inline (`role="alert"`),
+  closing clears error state, reject/create modals include `"Hủy"` buttons,
+  whitespace-only titles/reasons/names are rejected, and `"Hủy công việc"`
+  prompts `popup.confirm` before irreversible cancellation.
+- Reset the file input value on selection in `ImportProducts` so re-selecting a
+  repaired file with the same filename triggers preview, and added a
+  confirmation prompt when `"Xem phân tích đã chọn"` is clicked with multiple
+  products checked.
+
+Verification: `frontend` ESLint, `npx tsc --noEmit`, `npx tsc -p tests/tsconfig.json --noEmit`,
+`npm run build`, and all 27 Playwright tests in `frontend/tests/release/` passed
+against the production build (using isolated mocked `/api/backend/**` routes).
+Live connected tests against Neon/Render were not run in this session.
+
+## Store-owner product archive
+
+F002/T014 on `refactor` adds **Xóa** to the User catalog and an **Đã lưu trữ**
+filter. Owner-scoped DELETE archives the product. Saved analyses and action
+history remain readable. Current store counts and suggestions exclude archived
+products. Reimporting an archived SKU creates a separate active product.
+
+Migration 007 passed an isolated PostgreSQL-compatible upgrade and API check
+covering owner/Admin access, repeated requests, historical results, counters
+and reimport. The backend's 18 tests, type check and build passed. Frontend
+lint, build and all five workflow tests in Edge passed. Apply migration 007
+before deploying the new backend, then deploy the frontend. Production data
+was not changed.
+
+## Sellens ML deployment follow-up
+
+The team's Model A bundle is live on Render and readiness returned
+`j4f-20261011T181008Z`. The deployed backend connected to PostgreSQL, and a
+store-side screenshot shows a saved insufficient-data result for an unsupported
+household item with zero peers. Local checks on the same deployed bundle
+returned 25 peers each for the demo suitcase and laptop backpack.
+
+The local F004 follow-up extends inference to 90 seconds and the Vercel proxy
+wait for analysis to 165 seconds to accommodate Render Free startup. The
+backend reports upstream authentication and access errors separately and logs
+status codes without request contents or credentials. Local checks validated
+all five real model responses and simulated upstream 401, 403, 500 and timeout.
+The backend's 18 tests, type check and production build passed. Frontend lint,
+production build and a mocked proxy deadline check passed. The new timeout and
+diagnostics still require a deployment and a cold-start retest.
+=======
 Updated: 2026-11-26 (Asia/Saigon).
 
 ## Automated retraining, ML part (2026-11-26)
@@ -104,6 +222,7 @@ versus v2, 4,206 product types and 2,996 statuses differ (100-sample: 3 and 7). 
 `verification_v3.json`. The original `products_full.json` is unchanged. The Neon catalog still holds v2
 analyses: `import:ml-sample`/`import:ml-batch` use fixed v2 run keys and refuse existing products, so a v3
 import needs a new run key (backend owner). Deploy the v3 bundle and the v3 import together.
+>>>>>>> e210645ca40babc1757bb7c4ed492cbab233027b
 
 ## GitHub Release bundle for the ML pilot
 
@@ -117,11 +236,11 @@ private `v2` Release. It was packed with Python 3.13.13 and scikit-learn 1.9.1
 SHA-256: `572c89b57561465a716c61232544042137b05989d6428f4aacfc418bcf3b4de8`.
 The actual bundle passed checksum extraction and local FastAPI readiness and
 inference checks. All 41 ML tests passed on Python 3.13.13. Dependency
-resolution succeeded for x86-64 Linux. Release publication remains pending.
+resolution succeeded for x86-64 Linux.
 
 The Python suite passed all 41 tests. New mocked checks cover asset selection,
-checksum mismatch and keeping the credential off the HTTPS redirect. A real
-private GitHub download and cloud deploy are pending.
+checksum mismatch and keeping the credential off the HTTPS redirect. The
+private GitHub asset was subsequently deployed on Render as noted above.
 
 ## Live Model A deployment pilot
 
@@ -460,6 +579,7 @@ session started clean, fetched remote refs and branched from `origin/main`.
 
 | Feature / task ID | Owner | Branch | Status | Dependencies / notes |
 | --- | --- | --- | --- | --- |
+| F002/T014 product archive amendment | Requesting contributor, Codex-assisted | refactor | Implemented and verified locally | Apply migration 007 before backend deploy; deploy the catalog frontend |
 | F004/T003, T006–T012 deployment-testing amendment | Requesting contributor, Codex-assisted | refactor | Pilot implemented and verified locally | Deploy with the team's trusted artifact and run acceptance on Render, Vercel and Neon |
 | F005 overview and F007 Admin ranking statistics | Requesting contributor, Codex-assisted | remove_demo | Neon migration applied and application verified locally | Deploy both applications and measure end-to-end latency |
 | F007/T004, T007 and T009–T011 Admin page queries | Requesting contributor, Codex-assisted | remove_demo | Implemented and verified locally | Deploy both applications and measure navigation latency |

@@ -1,28 +1,35 @@
 "use client";
 import type { Role, WorkspacePage } from "@/lib/workspace-pages";
-import { Badge, Icon } from "../ui";
+import type { Account } from "@/types/api";
+import { NotificationCenter } from "../notification-center";
+import { Icon } from "../ui";
 
 export function Header({
   role,
   page,
   onOpenMenu,
-  onOpenNotifications,
-  profile,
+  account,
   pages,
   storeName,
+  suggestionCount = 0,
 }: {
   role: Role;
   page: string;
   onOpenMenu: () => void;
-  onOpenNotifications: () => void;
-  profile: { name: string; initials: string };
+  account: Account;
   pages: WorkspacePage[];
   storeName?: string;
+  suggestionCount?: number;
 }) {
-  const account = profile;
+  const initials = account.full_name
+    .split(" ")
+    .slice(-2)
+    .map((part) => part[0])
+    .join("");
   return (
     <header className="topbar">
       <button
+        type="button"
         className="menu-button icon-button"
         aria-label="Mở menu"
         onClick={onOpenMenu}
@@ -52,21 +59,17 @@ export function Header({
         </span>
       </div>
       <div className="topbar-right">
-        <Badge tone="green">CONNECTED</Badge>
-        <button
-          className="icon-button notification-button"
-          aria-label="Thông báo"
-          onClick={onOpenNotifications}
-        >
-          <Icon name="bell" />
-          <i />
-        </button>
+        <NotificationCenter
+          key={account.id}
+          account={account}
+          suggestionCount={suggestionCount}
+        />
         <div className="profile">
           <div>
-            <strong>{account.name}</strong>
-            <small>{role === "admin" ? "Quản trị viên" : "Người dùng"}</small>
+            <strong>{account.full_name}</strong>
+            <small>{role === "admin" ? "Quản trị viên" : "Chủ cửa hàng"}</small>
           </div>
-          <span className="avatar">{account.initials}</span>
+          <span className="avatar">{initials}</span>
         </div>
       </div>
     </header>

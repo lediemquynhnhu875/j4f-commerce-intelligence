@@ -4,9 +4,9 @@ export type WorkspacePage = { slug: string; label: string; icon: string };
 export const workspacePages = {
   user: [
     { slug: "overview", label: "Tổng quan", icon: "grid" },
-    { slug: "products", label: "Danh mục sản phẩm", icon: "box" },
-    { slug: "analysis", label: "Kết quả phân tích", icon: "chart" },
-    { slug: "suggestions", label: "Đề xuất cải thiện", icon: "sparkles" },
+    { slug: "products", label: "Sản phẩm của tôi", icon: "box" },
+    { slug: "analysis", label: "Phân tích nguyên nhân", icon: "chart" },
+    { slug: "suggestions", label: "Việc cần làm", icon: "sparkles" },
   ],
   admin: [
     { slug: "overview", label: "Tổng quan hệ thống", icon: "grid" },

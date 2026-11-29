@@ -24,12 +24,14 @@ export type Product = {
   description: string | null;
   brand: string | null;
   price: string | null;
+  original_price?: string | null;
   currency: string;
   quantity_sold: string | null;
   rating_average: string | null;
   review_count: number | null;
   thumbnail_url: string | null;
   observed_at: string | null;
+  archived_at?: string | null;
   sales_scope: string;
   sales_label_verified: boolean;
   number_of_images: number | null;
@@ -176,6 +178,46 @@ export type StoreOverview = {
   })[];
 };
 
+<<<<<<< HEAD
+export type WorkspaceNotifications = {
+  declined: {
+    product_id: string;
+    product_name: string;
+    analysis_id: string;
+    analyzed_at: string;
+    prev_sold: string | null;
+    latest_sold: string | null;
+    prev_status: string;
+    latest_status: string;
+  }[];
+  pending_reanalysis: {
+    product_id: string;
+    product_name: string;
+    updated_at: string;
+    has_analysis: boolean;
+  }[];
+  completed: {
+    analysis_id: string;
+    product_id: string;
+    product_name: string;
+    status: string;
+    analyzed_at: string;
+    action_count: number;
+  }[];
+  ml_configured: boolean;
+};
+
+export type AdminNotifications = {
+  ml_configured: boolean;
+  suspended_accounts: number;
+  recent_batches: {
+    store_id: string;
+    store_name: string;
+    product_count: number;
+    completed_at: string;
+  }[];
+};
+=======
 export type Dataset = {
   systemSummary?: SystemSummary;
   stores?: Store[];
@@ -208,3 +250,4 @@ export type DetailResponse={store:Store;proposed_actions:number;data:Dataset;his
 export type WorkData={products:Product[];analyses:Pick<Analysis,'id'|'product_id'|'product'>[];actions:Action[]};
 export type WorkQuery={q:string;status:string;type:string;page:number;limit:number};
 export type WorkResponse={store:Store;data:WorkData;pagination:List<never>['pagination'];summary:{total:number;states:Record<string,number>};facets:{types:string[]};filtered_states:Record<string,number>};
+>>>>>>> e210645ca40babc1757bb7c4ed492cbab233027b

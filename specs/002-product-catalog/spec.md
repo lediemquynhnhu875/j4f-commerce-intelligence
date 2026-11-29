@@ -52,7 +52,7 @@ A store owner needs to understand a product's data before requesting analysis.
 **Acceptance Scenarios**:
 
 1. **Given** an owned product with absent optional fields, **When** details are viewed, **Then** unavailable values are distinct from zero.
-2. **Given** a foreign or archived product ID, **When** details are requested, **Then** no unauthorized content is returned.
+2. **Given** a foreign product ID, **When** details are requested, **Then** no unauthorized content is returned. An owner may open archived products to review saved results.
 3. **Given** unknown source capture time, **When** provenance is displayed, **Then** unknown time is stated rather than replaced by scoring time.
 
 ### Edge Cases

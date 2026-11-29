@@ -30,7 +30,7 @@ test("health, origin rejection and authentication responses require no mock data
 });
 
 test("route matching preserves aliases, nested guards, 404 and 405 responses",async()=>{
- for(const path of ["products/1/analyses","analyses/1/actions","analysis-results/1/actions","actions/1/history","admin/accounts/1","accounts/1"]){
+ for(const path of ["products/1/analyses","analyses/1/actions","analysis-results/1/actions","actions/1/history","admin/accounts/1","accounts/1","workspace/notifications","admin/notifications"]){
    const response=await handle(new Request(`http://localhost/api/v1/${path}`),path.split("/"));
    assert.equal(response.status,401,`${path} must match a protected route`);
  }

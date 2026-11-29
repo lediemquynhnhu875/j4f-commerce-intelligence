@@ -151,6 +151,10 @@ Task IDs were revised at the user's request before any task was claimed or compl
   - Completion criteria: Shows source/snapshot facts and honest missing fields; no zero imputation or invented metrics.
   - Verification: UI checks for complete, sparse, unauthorized and archived entries.
 
+The product archive amendment adds a confirmation step and archived filter to
+T014. Verify the owner boundary, history retention and current-store counters
+with a disposable database and a catalog UI check.
+
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 **Purpose**: Verify acceptance and hand off evidence.

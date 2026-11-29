@@ -52,7 +52,7 @@ export function Auth({ role, children }: { role: Role; children: ReactNode }) {
         )}
         <Link className="button primary" href="/login">Đăng nhập</Link>
         {session.error && (
-          <button className="button subtle" onClick={session.refresh}>Thử lại</button>
+          <button type="button" className="button subtle" onClick={session.refresh}>Thử lại</button>
         )}
       </main>
     );
