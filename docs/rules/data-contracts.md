@@ -455,6 +455,7 @@ current date by default. Explicit analysis IDs select results within that range.
   The default action and analysis endpoints retain their existing contracts.
 
 
+<<<<<<< HEAD
 ## Workspace and Admin notifications
 
 - `GET /api/v1/workspace/notifications` is owner-scoped (`reviewer` only; Admin
@@ -466,3 +467,122 @@ current date by default. Explicit analysis IDs select results within that range.
 - `GET /api/v1/admin/notifications` requires active Admin authorization and
   returns aggregate `{ml_configured, suspended_accounts, recent_batches}`
   without disclosing individual customer products or suggestions.
+=======
+## Integrated offline and compatibility contracts
+
+The active frontend retains the current workspace APIs and screen structure.
+The older bounded endpoints below remain protected compatibility reads for CLI
+ownership regression and external consumers; they do not replace live inference,
+date-bounded timelines, current store projections or the paginated card UI.
+
+## Offline ML import bundle (2026-11-17)
+
+The sellens-ml-import-v1 local bundle is an ingestion contract, not a new HTTP DTO.
+prepare-ml-import.py validates snapshot identity, numerical fields, versions,
+timestamps and immutable recommendation text against the two CSVs. manifest.json
+records input and record hashes/counts. records.ndjson stores frozen product input,
+ML analysis, source-peer comparison and original hypotheses. These outputs stay
+under ignored data/processed. Seller-to-store mapping is explicit and recorded in
+analysis_runs.manifest_json; source seller metadata confers no ownership.
+
+New analyses remain ineligible/needs-review with quality_acceptance=false and
+prediction_origin=unavailable until prediction provenance is independently supplied.
+Invalid-model and ambiguous-source flags stay in the frozen input. Reused analyses
+retain their original run and actions; the new manifest records reused IDs.
+Same source identities in a different store, changed same-run input, ambiguous
+existing analyses or divergent hypotheses stop ingestion. No existing record is
+overwritten. New product category_id remains null until category mapping is agreed.
+Peer source IDs stay in comparison_json; peer-detail endpoints are not added.
+
+
+## Catalog page API (2026-11-17)
+
+GET /api/v1/products/catalog is a store-owner-only listing view. It is declared
+in server/api.ts, retaining existing /products consumers and Admin privacy rules.
+Strict query fields: page(1..1000000),limit(1..100;default20),q(max200),category_id,
+store,status(existing legacy/ML statuses or no_analysis),type(max150),sort(empty,
+price,sales),analysable_only(true,false). Other-store requests return404.
+
+Response: data(Product list summaries),pagination(page,limit,filtered total),
+categories(owner-store category facets),analyses(latest page analysis ID/product ID/
+status/type/time),actions(page latest-analysis action ID/analysis ID/title),store,
+facets(statuses/types from the complete owned store),summary(total,undecided_count,
+proposed_actions for the complete owned store). List description is null; large
+source/evidence/snapshot/audit payloads remain on existing detail endpoints.
+IDs and SQL numeric product listing values remain strings. Nulls stay null.
+
+Latest means analyzed_at DESC,id DESC. Default product order puts conclusions
+ahead of no-analysis/insufficient_data; price ascending and sales descending put
+nulls last; every order ends with product ID. The analysable-only filter preserves
+the existing UI definition: has analysis and status is not insufficient_data.
+It is not an ML quality/eligibility gate. Peer evidence, action originals, statuses
+and analysis eligibility are never recomputed by the catalog API.
+
+Frontend /user/products requests only page data. Export explicitly covers the
+current page. Other screens and full exports are outside this scoped change.
+
+
+## Bounded User workspace APIs (2026-11-17)
+
+All routes below are GET, guarded centrally, owner-only and read-only. Admin uses
+existing aggregate-only admin APIs, not customer detail. Store is resolved from
+the active authenticated owner; arbitrary owner/store fields are not accepted.
+
+- /api/v1/stores/me/summary: store, summary(global latest-result metrics,
+  status_counts,category counts,sidebar global_proposed,last_analysis_at),
+  data(bounded priority/current-work previews and associated product summaries).
+  Current-result action metrics count only latest results; global_proposed counts
+  all owned work, preserving the sidebar's existing meaning.
+- /api/v1/products/options and /api/v1/analyses/options: q(max200),page,limit
+  (default20,max100). Return data/pagination with product or analysis choices.
+- /api/v1/analyses/workspace: optional product_id,analysis_id,history_page,
+  actions_page (positive bounded page numbers). Return store,proposed_actions,
+  data(one product,at most one full frozen analysis,up to20 linked actions,category),
+  history(up to20 result summaries),history_pagination,actions_pagination.
+  Explicit invalid pair or foreign record returns404. Default prefers the first
+  product with a saved ml_v2 result; latest is analyzed_at DESC,id DESC.
+- /api/v1/actions/workspace: q(max200),status,type,analysis_id,page,limit(default12,
+  max100). Return store,data(page of full work records with summary associations),
+  pagination(filtered total),summary(global total/states),facets(types),
+  filtered_states(Kanban totals for matching filters). Order updated_at DESC,id DESC.
+
+IDs/numerics keep their existing string/null contracts. q uses literal substring
+matching. Historical analysis inputs, references, evidence, origins and hypothesis
+text are never recomputed by these read APIs. The frontend audit requests existing
+/actions/:id/history with page/limit20; PATCH/create still use existing validators
+and expected_updated_at/rejection-reason rules. Kanban is a paged view. Exports
+cover only labelled aggregate/profile/page scope, not unbounded collections.
+
+
+Source checksum is part of saved-analysis reuse identity. Other-source analyses
+and their audited actions remain immutable historical versions. Category/media
+enrichment changes display metadata only, never frozen model inputs.
+
+## Retraining observation export (proposal, 2026-11-26)
+
+The scheduled retraining job (`ml/src/retrain/`, see [retrain automation](../ml/retrain-automation.md))
+reads verified sales observations through a read-only view `ml_training_observations`. The
+view and its source table (proposed `product_sales_observations`) are backend-owned and not yet
+created. One row per verified observation; older observations stay in the table:
+
+| Column | Meaning |
+| --- | --- |
+| `store_id`, `sku` | Application store and the store's SKU; together identify a product |
+| `source_product_id` | Corpus product ID (`SP-` prefix allowed) when the product came from the snapshot, else blank |
+| `observed_at` | When the store recorded the cumulative sales (ISO 8601, required) |
+| `verified_at` | When an Admin approved the import batch (required; unverified rows must not appear) |
+| `quantity_sold` | Cumulative sales at `observed_at`, non-negative integer |
+| `currency` | `VND`; other currencies are dropped |
+| `product_name`, `description`, `category_raw`, `brand`, `fulfillment_type`, `price`, `original_price`, `rating_average`, `review_count`, `image_count`, `has_video` | Listing state at `observed_at` |
+| `import_batch_id` | Approved import batch |
+
+The job keeps the latest observation per (`store_id`, `sku`). A product with a corpus
+`source_product_id` replaces its snapshot row and keeps the snapshot seller for seller-grouped
+evaluation; other products get `product_id = store-<store_id>-<sku>` and `seller_id = store:<store_id>`.
+No API field, column or status of the running application changes.
+
+ML inference addition (2026-11-26): `/v1/infer` may now return 200 for a corpus `source_product_id`
+when the bundle carries out-of-fold predictions and the listing inputs are unchanged (same response
+fields). A corpus product with changed listing inputs returns HTTP 409 with detail
+`CORPUS_LISTING_CHANGED`; the existing `PRODUCT_IN_MODEL_CORPUS` remains for bundles without the file.
+>>>>>>> e210645ca40babc1757bb7c4ed492cbab233027b

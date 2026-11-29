@@ -70,6 +70,9 @@ python3 -m ml.src.cli score --baseline-only
 
 ## Taxonomy checkpoint
 
+Taxonomy v3 (`ml/config/taxonomy_v3.yml`, holdout 70.7%) is the latest candidate; see
+[docs/ml/taxonomy-v3.md](../docs/ml/taxonomy-v3.md). Regenerate it with `python3 -m ml.src.taxonomy.build_v3`.
+
 Edit the rules in `ml/config/taxonomy.yml`, run `prepare`, and manually fill `is_correct` plus `corrected_product_type` in the 200-row review sample. Then run:
 
 ```bash
@@ -152,3 +155,6 @@ artifacts in `ml/artifacts/taxonomy_v2_run/`. Use new `--output-dir` and
 holdout accuracy is 63%, below 85%; the old 200-row development review is 81%.
 The full pipeline ran experimentally, not as an acceptance/release pass.
 See `docs/ml/taxonomy-v2-rerun.md` for schema and evaluation limitations.
+
+Automated retraining (scheduled job, gates, candidate release): see
+[docs/ml/retrain-automation.md](../docs/ml/retrain-automation.md) and `python3 -m ml.src.retrain.run --help`.
