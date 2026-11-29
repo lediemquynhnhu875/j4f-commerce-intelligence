@@ -929,3 +929,189 @@ test("redesigned user pages render 3-KPI overview, catalog quick pills and bulk 
   await page.getByRole("button", { name: "Kanban", exact: true }).click();
   await expect(page.locator(".kanban.kanban-three .kanban-column")).toHaveCount(3);
 });
+
+test("login supports Google quick sign-in, Google prefill registration with 6-digit OTP, and forgot password OTP reset", async ({
+  page,
+}) => {
+  const requests: Array<{ path: string; body: unknown }> = [];
+  await page.route("**/api/backend/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    const rawBody = req.postData();
+    const body = rawBody ? JSON.parse(rawBody) : null;
+    requests.push({ path, body });
+
+    if (path.endsWith("auth/google/prefill")) {
+      return route.fulfill({
+        json: {
+          data: {
+            email: "minhanh.shop@gmail.com",
+            full_name: "Nguyễn Minh Anh",
+            prefill_token: url.searchParams.get("token"),
+          },
+        },
+      });
+    }
+    if (path.endsWith("auth/register/request-otp")) {
+      return route.fulfill({
+        json: {
+          data: {
+            sent: true,
+            email: "minhanh.shop@gmail.com",
+            cooldown_seconds: 45,
+            expires_in_seconds: 600,
+          },
+        },
+      });
+    }
+    if (path.endsWith("auth/register/verify-otp")) {
+      return route.fulfill({
+        json: {
+          data: {
+            activated: true,
+            account: {
+              id: "105",
+              full_name: "Nguyễn Minh Anh",
+              email: "minhanh.shop@gmail.com",
+              role: "user",
+              is_active: true,
+            },
+          },
+        },
+      });
+    }
+    if (path.endsWith("auth/login")) {
+      return route.fulfill({
+        json: {
+          data: {
+            access_token: "logged-in-after-activation",
+            token_type: "Bearer",
+            account: {
+              id: "105",
+              full_name: "Nguyễn Minh Anh",
+              email: "minhanh.shop@gmail.com",
+              role: "user",
+              is_active: true,
+            },
+          },
+        },
+      });
+    }
+    if (path.endsWith("auth/password/forgot")) {
+      return route.fulfill({
+        json: { data: { sent: true, cooldown_seconds: 45, expires_in_seconds: 600 } },
+      });
+    }
+    if (path.endsWith("auth/password/verify-otp")) {
+      return route.fulfill({ json: { data: { valid: true } } });
+    }
+    if (path.endsWith("auth/password/reset")) {
+      return route.fulfill({ json: { data: { reset: true } } });
+    }
+    if (path.endsWith("auth/me")) {
+      return route.fulfill({
+        json: {
+          data: {
+            id: "105",
+            full_name: "Nguyễn Minh Anh",
+            email: "minhanh.shop@gmail.com",
+            role: "user",
+            is_active: true,
+          },
+        },
+      });
+    }
+    if (path.endsWith("workspace/summary")) {
+      return route.fulfill({
+        json: {
+          data: {
+            store_name: "Minh Anh Fashion",
+            proposed_count: 0,
+            latest_analyzed_at: null,
+            legacy_statuses: [],
+          },
+        },
+      });
+    }
+    if (path.endsWith("workspace/overview")) {
+      return route.fulfill({
+        json: {
+          data: {
+            summary: { store_name: "Minh Anh Fashion", proposed_count: 0, latest_analyzed_at: null, legacy_statuses: [] },
+            metrics: { product_count: 0, analyzed_product_count: 0, reference_product_count: 0, review_product_count: 0, ml_product_count: 0, pending_review_count: 0, in_progress_count: 0, status_counts: {} },
+            categories: [],
+            priority: [],
+            suggestions: [],
+          },
+        },
+      });
+    }
+    return route.fulfill({ json: { data: [], pagination: { page: 1, limit: 20, total: 0 } } });
+  });
+
+  // 1. Login view puts Google quick login BELOW email/password submit and supports Forgot Password
+  await page.goto("/login");
+  const submitBox = await page
+    .getByRole("button", { name: "Đăng nhập", exact: true })
+    .boundingBox();
+  const googleLoginBtn = page.getByRole("button", {
+    name: "Đăng nhập nhanh với Google",
+  });
+  await expect(googleLoginBtn).toBeVisible();
+  const googleBox = await googleLoginBtn.boundingBox();
+  expect(submitBox && googleBox && googleBox.y > submitBox.y).toBe(true);
+
+  await page.getByRole("button", { name: "Quên mật khẩu?" }).click();
+  await page.getByLabel("Địa chỉ email đã đăng ký").fill("owner@shop.test");
+  await page.getByRole("button", { name: "Gửi mã OTP qua Email" }).click();
+
+  await page.getByLabel("Chữ số OTP thứ 1").fill("615390");
+  await page.getByRole("button", { name: "Xác nhận mã OTP" }).click();
+  await expect(page.getByText(/OTP hợp lệ/i)).toBeVisible();
+  await page.getByLabel(/^Mật khẩu mới/i).fill("NewPass123!");
+  await page.getByLabel("Xác nhận mật khẩu mới").fill("NewPass123!");
+  await page.getByRole("button", { name: /Đổi mật khẩu/i }).click();
+  await expect(page.getByText(/Đổi mật khẩu thành công/i)).toBeVisible();
+
+  // 2. Google prefill register + 6-digit OTP verification
+  const prefillHex = "a".repeat(64);
+  await page.goto(`/login?tab=register&google_prefill=${prefillHex}`);
+  await expect(page.getByLabel(/Họ và tên/i)).toHaveValue("Nguyễn Minh Anh");
+  await expect(page.getByLabel("Email nhận OTP")).toHaveValue("minhanh.shop@gmail.com");
+  await page.getByLabel("Tên cửa hàng của bạn").fill("Minh Anh Fashion");
+  await page.getByLabel(/Mật khẩu \(tối thiểu/i).fill("short");
+  const shortErr = page.getByText(/Mật khẩu cần tối thiểu 8 ký tự/i);
+  await expect(shortErr).toBeVisible();
+  await expect(shortErr).toHaveCSS("color", "rgb(220, 38, 38)");
+  await page.getByLabel("Nhập lại mật khẩu").fill("mismatch");
+  const mismatchErr = page.getByText("Mật khẩu nhập lại không khớp.");
+  await expect(mismatchErr).toBeVisible();
+  await expect(mismatchErr).toHaveCSS("color", "rgb(220, 38, 38)");
+  await page.getByLabel(/Mật khẩu \(tối thiểu/i).fill("StrongPass123!");
+  await page.getByLabel("Nhập lại mật khẩu").fill("StrongPass123!");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: /Đăng ký & Nhận mã OTP/i }).click();
+
+  await expect(page.getByRole("heading", { name: "Xác nhận kích hoạt tài khoản" })).toBeVisible();
+  await page.getByLabel("Chữ số OTP thứ 1").fill("482910");
+  await page.getByRole("button", { name: "Xác nhận kích hoạt tài khoản" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByText(/Kích hoạt tài khoản thành công/i)).toBeVisible();
+  await expect(page.getByLabel("Địa chỉ email")).toHaveValue("minhanh.shop@gmail.com");
+
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("StrongPass123!");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL(/\/user\/overview$/);
+
+  const bell = page.getByRole("button", { name: "Thông báo" });
+  await expect(bell.locator(".notification-badge")).toHaveText("1");
+  await bell.click();
+  await expect(page.getByRole("region", { name: "Trung tâm thông báo" })).toContainText(
+    "Bạn đã tạo tài khoản thành công!",
+  );
+
+  expect(requests.some((r) => r.path.endsWith("auth/password/reset"))).toBe(true);
+  expect(requests.some((r) => r.path.endsWith("auth/register/verify-otp"))).toBe(true);
+  expect(requests.some((r) => r.path.endsWith("auth/login"))).toBe(true);
+});

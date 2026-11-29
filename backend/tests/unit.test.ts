@@ -1,7 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hashPassword, verifyPassword } from "../src/server/auth";
-import { productSchema, id, parse, pagination } from "../src/server/validation";
+import {
+  buildGoogleAuthUrl,
+  completeGoogleCallback,
+  getAuthProviders,
+  setAuthFetchForTests,
+  setGoogleUserLookupForTests,
+} from "../src/server/auth-flows";
+import {
+  productSchema,
+  registerRequestOtpSchema,
+  otpVerifySchema,
+  resetPasswordSchema,
+  id,
+  parse,
+  pagination,
+} from "../src/server/validation";
 import { handle } from "../src/server/api";
 import { ApiError } from "../src/server/errors";
 
@@ -42,4 +57,141 @@ test("route matching preserves aliases, nested guards, 404 and 405 responses",as
  assert.equal(extraPath.status,404);
  const unknown=await handle(new Request("http://localhost/api/v1/sql",{method:"POST"}),["sql"]);
  assert.equal(unknown.status,404);
+});
+
+test("self-registration, OTP and password reset schemas enforce input rules", () => {
+  assert.throws(
+    () =>
+      parse(registerRequestOtpSchema, {
+        full_name: "Shop A",
+        store_name: "Cửa hàng A",
+        email: "shop@example.com",
+        password: "Password123",
+        confirm_password: "Different123",
+        confirm_info: true,
+      }),
+    ApiError,
+  );
+  assert.throws(
+    () =>
+      parse(otpVerifySchema, {
+        email: "shop@example.com",
+        otp: "12ab56",
+      }),
+    ApiError,
+  );
+  const validReset = parse(resetPasswordSchema, {
+    email: "Shop@Example.com",
+    otp: "042918",
+    password: "NewPassword123",
+    confirm_password: "NewPassword123",
+  });
+  assert.equal(validReset.email, "shop@example.com");
+});
+
+test("auth providers and Google OAuth URL reject untrusted redirect origins without exposing secrets", async () => {
+  const providersRes = await handle(
+    new Request("http://localhost/api/v1/auth/providers"),
+    ["auth", "providers"],
+  );
+  assert.equal(providersRes.status, 200);
+  const body = (await providersRes.json()) as {
+    data: { google_enabled: boolean; smtp_enabled: boolean };
+  };
+  assert.equal(typeof body.data.google_enabled, "boolean");
+  assert.equal(typeof body.data.smtp_enabled, "boolean");
+
+  const prevId = process.env.GOOGLE_CLIENT_ID;
+  const prevSecret = process.env.CLIENT_SECRET;
+  process.env.GOOGLE_CLIENT_ID = "unit-test-client-id";
+  process.env.CLIENT_SECRET = "unit-test-client-secret";
+  try {
+    assert.equal(getAuthProviders().google_enabled, true);
+    const { url } = buildGoogleAuthUrl(
+      "register",
+      "http://localhost:3000/api/auth/google/callback",
+    );
+    assert.equal(url.startsWith("https://accounts.google.com/o/oauth2/v2/auth?"), true);
+    assert.equal(url.includes("unit-test-client-secret"), false);
+    assert.throws(
+      () =>
+        buildGoogleAuthUrl(
+          "login",
+          "https://evil.example.com/api/auth/google/callback",
+        ),
+      ApiError,
+    );
+  } finally {
+    if (prevId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+    else process.env.GOOGLE_CLIENT_ID = prevId;
+    if (prevSecret === undefined) delete process.env.CLIENT_SECRET;
+    else process.env.CLIENT_SECRET = prevSecret;
+  }
+});
+
+test("Google quick login rejects unregistered Google accounts with 403 ACCOUNT_NOT_REGISTERED", async () => {
+  const prevId = process.env.GOOGLE_CLIENT_ID;
+  const prevSecret = process.env.CLIENT_SECRET;
+  process.env.GOOGLE_CLIENT_ID = "unit-test-client-id";
+  process.env.CLIENT_SECRET = "unit-test-client-secret";
+  setAuthFetchForTests(async (input) => {
+    const url = String(input);
+    if (url.includes("oauth2.googleapis.com/token")) {
+      return new Response(JSON.stringify({ access_token: "google-at" }), { status: 200 });
+    }
+    return new Response(
+      JSON.stringify({
+        sub: "google-sub-unregistered",
+        email: "newuser@gmail.com",
+        email_verified: true,
+        name: "New User",
+      }),
+      { status: 200 },
+    );
+  });
+  setGoogleUserLookupForTests(async () => null);
+  try {
+    const { url } = buildGoogleAuthUrl(
+      "login",
+      "http://localhost:3000/api/auth/google/callback",
+    );
+    const state = new URL(url).searchParams.get("state")!;
+    await assert.rejects(
+      () =>
+        completeGoogleCallback(
+          "auth-code",
+          state,
+          "http://localhost:3000/api/auth/google/callback",
+        ),
+      (err: unknown) =>
+        err instanceof ApiError &&
+        err.status === 403 &&
+        err.code === "ACCOUNT_NOT_REGISTERED",
+    );
+
+    setAuthFetchForTests(async () =>
+      new Response(JSON.stringify({ error: "invalid_client" }), { status: 401 }),
+    );
+    await assert.rejects(
+      () =>
+        completeGoogleCallback(
+          "auth-code",
+          state,
+          "http://localhost:3000/api/auth/google/callback",
+        ),
+      (err: unknown) =>
+        err instanceof ApiError &&
+        err.status === 401 &&
+        err.code === "GOOGLE_AUTH_FAILED" &&
+        err.message.includes("invalid_client") === false &&
+        err.message.includes("GOOGLE_CLIENT_ID"),
+    );
+  } finally {
+    setAuthFetchForTests(null);
+    setGoogleUserLookupForTests(null);
+    if (prevId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+    else process.env.GOOGLE_CLIENT_ID = prevId;
+    if (prevSecret === undefined) delete process.env.CLIENT_SECRET;
+    else process.env.CLIENT_SECRET = prevSecret;
+  }
 });

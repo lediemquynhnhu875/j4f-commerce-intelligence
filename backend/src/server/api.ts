@@ -9,6 +9,7 @@ import {
   tokenHash,
   type Account,
 } from "./auth";
+import * as authFlows from "./auth-flows";
 import {
   parse,
   body,
@@ -19,6 +20,11 @@ import {
   categorySchema,
   accountSchema,
   loginSchema,
+  registerRequestOtpSchema,
+  otpVerifySchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  googleCallbackSchema,
   analysisSchema,
   actionSchema,
   actionCardFilters,
@@ -75,6 +81,15 @@ export const routes: Record<string, Route> = {
   "GET /api/v1/health": publicRoute(health),
   "GET /api/v1/ready": publicRoute(readiness),
   "POST /api/v1/auth/login": publicRoute(loginAccount),
+  "GET /api/v1/auth/providers": publicRoute(authProviders),
+  "GET /api/v1/auth/google/url": publicRoute(googleAuthUrl),
+  "POST /api/v1/auth/google/callback": publicRoute(googleAuthCallback),
+  "GET /api/v1/auth/google/prefill": publicRoute(googleAuthPrefill),
+  "POST /api/v1/auth/register/request-otp": publicRoute(registerRequestOtp),
+  "POST /api/v1/auth/register/verify-otp": publicRoute(registerVerifyOtp),
+  "POST /api/v1/auth/password/forgot": publicRoute(forgotPasswordOtp),
+  "POST /api/v1/auth/password/verify-otp": publicRoute(forgotPasswordVerifyOtp),
+  "POST /api/v1/auth/password/reset": publicRoute(resetPassword),
   "GET /api/v1/auth/me": userRoute(currentAccount),
   "POST /api/v1/auth/logout": userRoute(logoutAccount),
 
@@ -189,6 +204,57 @@ async function readiness(): Promise<Outcome> {
 async function loginAccount({ request }: Context): Promise<Outcome> {
   const input = parse(loginSchema, await body(request));
   return { body: { data: await login(input.email, input.password) } };
+}
+async function authProviders(): Promise<Outcome> {
+  return { body: { data: authFlows.getAuthProviders() } };
+}
+async function googleAuthUrl({ url }: Context): Promise<Outcome> {
+  const mode = url.searchParams.get("mode") === "register" ? "register" : "login";
+  const redirectUri = url.searchParams.get("redirect_uri") ?? "";
+  return { body: { data: authFlows.buildGoogleAuthUrl(mode, redirectUri) } };
+}
+async function googleAuthCallback({ request }: Context): Promise<Outcome> {
+  const input = parse(googleCallbackSchema, await body(request));
+  return {
+    body: {
+      data: await authFlows.completeGoogleCallback(
+        input.code,
+        input.state,
+        input.redirect_uri,
+      ),
+    },
+  };
+}
+async function googleAuthPrefill({ url }: Context): Promise<Outcome> {
+  const token = url.searchParams.get("token") ?? "";
+  if (!/^[a-f0-9]{64}$/i.test(token)) {
+    throw new ApiError(422, "VALIDATION_ERROR", "Token đồng bộ Google không hợp lệ.");
+  }
+  return { body: { data: await authFlows.readGooglePrefill(token) } };
+}
+async function registerRequestOtp({ request }: Context): Promise<Outcome> {
+  const input = parse(registerRequestOtpSchema, await body(request));
+  return { body: { data: await authFlows.requestRegisterOtp(input) } };
+}
+async function registerVerifyOtp({ request }: Context): Promise<Outcome> {
+  const input = parse(otpVerifySchema, await body(request));
+  return { body: { data: await authFlows.verifyRegisterOtp(input) }, status: 201 };
+}
+async function forgotPasswordOtp({ request }: Context): Promise<Outcome> {
+  const input = parse(forgotPasswordSchema, await body(request));
+  return { body: { data: await authFlows.requestPasswordResetOtp(input.email) } };
+}
+async function forgotPasswordVerifyOtp({ request }: Context): Promise<Outcome> {
+  const input = parse(otpVerifySchema, await body(request));
+  return {
+    body: {
+      data: await authFlows.verifyPasswordResetOtp(input.email, input.otp),
+    },
+  };
+}
+async function resetPassword({ request }: Context): Promise<Outcome> {
+  const input = parse(resetPasswordSchema, await body(request));
+  return { body: { data: await authFlows.resetPasswordWithOtp(input) } };
 }
 async function currentAccount({ actor }: Context): Promise<Outcome> {
   return { body: { data: accountDto(actor!) } };
