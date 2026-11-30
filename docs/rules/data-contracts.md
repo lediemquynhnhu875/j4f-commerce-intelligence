@@ -584,7 +584,9 @@ Migration `008_auth_google_otp.sql` adds `users.google_sub`, `users.email_verifi
 - Public routes on `/api/v1/auth/*`: `GET auth/providers`, `GET auth/google/url`,
   `POST auth/google/callback`, `GET auth/google/prefill`, `POST auth/register/request-otp`,
   `POST auth/register/verify-otp`, `POST auth/password/forgot`,
-  `POST auth/password/verify-otp`, and `POST auth/password/reset`.
+  `POST auth/password/verify-otp`, and `POST auth/password/reset`. The existing
+  `auth/providers` field `smtp_enabled` reports whether an OTP email transport
+  has credentials configured. It includes SMTP, Gmail API, and Brevo HTTPS delivery.
 - Self-registered accounts always receive role `reviewer` (mapped to API role `user`)
   and one active assigned `stores` row (auto-created by trigger and updated with the
   chosen `store_name`) only after verifying the 6-digit Email OTP. OTP verification

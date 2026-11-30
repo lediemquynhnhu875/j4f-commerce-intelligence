@@ -45,9 +45,27 @@ export function resolveSmtpCredentials() {
   return { user, pass };
 }
 
-export function isSmtpConfigured(): boolean {
+function resolveOtpEmailDelivery() {
+  const clientId = cleanEnvValue(process.env.GMAIL_API_CLIENT_ID);
+  const clientSecret = cleanEnvValue(process.env.GMAIL_API_CLIENT_SECRET);
+  const refreshToken = cleanEnvValue(process.env.GMAIL_API_REFRESH_TOKEN);
+  const gmailFrom = cleanEnvValue(process.env.GMAIL_API_FROM_EMAIL);
+  if (clientId || clientSecret || refreshToken || gmailFrom) {
+    if (!clientId || !clientSecret || !refreshToken || !gmailFrom) return null;
+    return { kind: "gmail-api" as const, clientId, clientSecret, refreshToken, fromEmail: gmailFrom };
+  }
+
+  const apiKey = cleanEnvValue(process.env.BREVO_API_KEY);
+  const fromEmail = cleanEnvValue(process.env.BREVO_FROM_EMAIL);
+  if (apiKey || fromEmail) {
+    return apiKey && fromEmail ? { kind: "brevo" as const, apiKey, fromEmail } : null;
+  }
   const { user, pass } = resolveSmtpCredentials();
-  return Boolean(user && pass);
+  return user && pass ? { kind: "smtp" as const, user, pass } : null;
+}
+
+export function isOtpEmailConfigured(): boolean {
+  return resolveOtpEmailDelivery() !== null;
 }
 
 export async function sendOtpEmail(message: MailMessage): Promise<void> {
@@ -56,30 +74,10 @@ export async function sendOtpEmail(message: MailMessage): Promise<void> {
     return;
   }
 
-  const { user, pass } = resolveSmtpCredentials();
-  if (!user || !pass) {
-    throw new ApiError(
-      503,
-      "EMAIL_NOT_CONFIGURED",
-      "Chưa cấu hình email gửi OTP (SMTP_USER và mật khẩu ứng dụng trong .env).",
-    );
+  const delivery = resolveOtpEmailDelivery();
+  if (!delivery) {
+    throw new ApiError(503, "EMAIL_NOT_CONFIGURED", "Hệ thống chưa cấu hình gửi email OTP.");
   }
-
-  const host = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
-  const port = Number(process.env.SMTP_PORT?.trim() || "465");
-  const secure = process.env.SMTP_SECURE
-    ? process.env.SMTP_SECURE === "true"
-    : port === 465;
-
-  const transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure,
-    auth: { user, pass },
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 15_000,
-  });
 
   const isRegister = message.purpose === "register";
   const subject = isRegister
@@ -107,19 +105,89 @@ export async function sendOtpEmail(message: MailMessage): Promise<void> {
     </div>
   `;
 
+  const email = { to: message.to, subject, text, html };
   try {
+    if (delivery.kind === "gmail-api") {
+      const composer = nodemailer.createTransport({ streamTransport: true, buffer: true });
+      const { message: rawMessage } = await composer.sendMail({
+        ...email,
+        from: { name: "Sellens DSS", address: delivery.fromEmail },
+      });
+      const signal = AbortSignal.timeout(10_000);
+      const token = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        body: new URLSearchParams({
+          client_id: delivery.clientId,
+          client_secret: delivery.clientSecret,
+          refresh_token: delivery.refreshToken,
+          grant_type: "refresh_token",
+        }),
+        redirect: "error",
+        signal,
+      });
+      if (!token.ok) {
+        await token.body?.cancel().catch(() => {});
+        throw new Error("Google OAuth rejected the refresh token");
+      }
+      const { access_token: accessToken } = (await token.json()) as { access_token?: string };
+      if (!accessToken || typeof accessToken !== "string") {
+        throw new Error("Google OAuth did not return an access token");
+      }
+      const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+        method: "POST",
+        headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+        body: JSON.stringify({ raw: rawMessage.toString("base64url") }),
+        redirect: "error",
+        signal,
+      });
+      await response.body?.cancel().catch(() => {});
+      if (!response.ok) throw new Error("Gmail API rejected the message");
+      return;
+    }
+
+    if (delivery.kind === "brevo") {
+      const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": delivery.apiKey, "content-type": "application/json" },
+        body: JSON.stringify({
+          sender: { name: "Sellens DSS", email: delivery.fromEmail },
+          to: [{ email: message.to }],
+          subject,
+          textContent: text,
+          htmlContent: html,
+        }),
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+      await response.body?.cancel().catch(() => {});
+      if (!response.ok) throw new Error("Email API rejected the request");
+      return;
+    }
+
+    const host = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+    const port = Number(process.env.SMTP_PORT?.trim() || "465");
+    const secure = process.env.SMTP_SECURE
+      ? process.env.SMTP_SECURE === "true"
+      : port === 465;
+
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      auth: { user: delivery.user, pass: delivery.pass },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
     await transporter.sendMail({
-      from: `"Sellens DSS" <${user}>`,
-      to: message.to,
-      subject,
-      text,
-      html,
+      from: `"Sellens DSS" <${delivery.user}>`,
+      ...email,
     });
   } catch {
     throw new ApiError(
       503,
       "EMAIL_DELIVERY_FAILED",
-      "Không thể gửi email OTP qua Gmail. Vui lòng kiểm tra cấu hình Gmail App Password trong .env.",
+      "Không thể gửi email OTP. Vui lòng thử lại sau hoặc liên hệ quản trị viên.",
     );
   }
 }

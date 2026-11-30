@@ -8,7 +8,7 @@ import { allowedOrigins } from "./config";
 import { pool, transaction } from "./db";
 import { ApiError } from "./errors";
 import { accountDto, hashPassword, tokenHash } from "./auth";
-import { isSmtpConfigured, sendOtpEmail, type OtpEmailPurpose } from "./mailer";
+import { isOtpEmailConfigured, sendOtpEmail, type OtpEmailPurpose } from "./mailer";
 
 type FetchLike = typeof fetch;
 type GoogleUserRow = {
@@ -61,7 +61,7 @@ export function getAuthProviders() {
   const { clientId, clientSecret } = resolveGoogleConfig();
   return {
     google_enabled: Boolean(clientId && clientSecret),
-    smtp_enabled: isSmtpConfigured(),
+    smtp_enabled: isOtpEmailConfigured(),
   };
 }
 

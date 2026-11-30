@@ -19,6 +19,7 @@ import {
 } from "../src/server/validation";
 import { handle } from "../src/server/api";
 import { ApiError } from "../src/server/errors";
+import { sendOtpEmail } from "../src/server/mailer";
 
 test("scrypt salts passwords and rejects incorrect credentials", async()=>{
  const first=await hashPassword("Test-password-42"),second=await hashPassword("Test-password-42");
@@ -87,6 +88,90 @@ test("self-registration, OTP and password reset schemas enforce input rules", ()
     confirm_password: "NewPassword123",
   });
   assert.equal(validReset.email, "shop@example.com");
+});
+
+test("OTP refreshes Gmail authorization and sends an encoded email over HTTPS", async (t) => {
+  const env = {
+    GMAIL_API_CLIENT_ID: "test-client-id",
+    GMAIL_API_CLIENT_SECRET: "test-client-secret",
+    GMAIL_API_REFRESH_TOKEN: "test-refresh-token",
+    GMAIL_API_FROM_EMAIL: "sender@example.com",
+  };
+  for (const [name, value] of Object.entries(env)) {
+    const original = process.env[name];
+    process.env[name] = value;
+    t.after(() => {
+      if (original === undefined) delete process.env[name];
+      else process.env[name] = original;
+    });
+  }
+  const responses = [
+    Response.json({ access_token: "test-access-token" }),
+    Response.json({ id: "test-message-id" }),
+    new Response(null, { status: 400 }),
+  ];
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+    const response = responses.shift();
+    assert.ok(response);
+    return response;
+  });
+
+  assert.equal(getAuthProviders().smtp_enabled, true);
+  const message = { to: "recipient@example.com", otp: "001234", purpose: "register" as const };
+  await sendOtpEmail(message);
+
+  const [[tokenUrl, tokenRequest], [sendUrl, sendRequest]] = fetchMock.mock.calls.map(call => call.arguments);
+  assert.equal(tokenUrl, "https://oauth2.googleapis.com/token");
+  assert.equal(tokenRequest?.method, "POST");
+  assert.equal(String(tokenRequest?.body), "client_id=test-client-id&client_secret=test-client-secret&refresh_token=test-refresh-token&grant_type=refresh_token");
+  assert.equal(sendUrl, "https://gmail.googleapis.com/gmail/v1/users/me/messages/send");
+  assert.equal(new Headers(sendRequest?.headers).get("authorization"), "Bearer test-access-token");
+  const { raw } = JSON.parse(String(sendRequest?.body));
+  const email = Buffer.from(raw, "base64url").toString("utf8");
+  assert.ok(email.includes("From: Sellens DSS <sender@example.com>"));
+  assert.ok(email.includes("To: recipient@example.com"));
+  assert.match(email, /001234/);
+
+  await assert.rejects(sendOtpEmail({ ...message, purpose: "reset_password" }), {
+    code: "EMAIL_DELIVERY_FAILED",
+  });
+  assert.equal(fetchMock.mock.callCount(), 3);
+});
+
+test("OTP calls the configured Brevo HTTPS transport and reports delivery rejection", async (t) => {
+  const originalKey = process.env.BREVO_API_KEY;
+  const originalSender = process.env.BREVO_FROM_EMAIL;
+  process.env.BREVO_API_KEY = "test-api-key";
+  process.env.BREVO_FROM_EMAIL = "sender@example.com";
+  t.after(() => {
+    if (originalKey === undefined) delete process.env.BREVO_API_KEY;
+    else process.env.BREVO_API_KEY = originalKey;
+    if (originalSender === undefined) delete process.env.BREVO_FROM_EMAIL;
+    else process.env.BREVO_FROM_EMAIL = originalSender;
+  });
+
+  const statusCodes = [201, 429];
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    new Response(null, { status: statusCodes.shift() }),
+  );
+  assert.equal(getAuthProviders().smtp_enabled, true);
+
+  const message = {
+    to: "recipient@example.com",
+    otp: "001234",
+    purpose: "reset_password" as const,
+  };
+  await sendOtpEmail(message);
+  const [url, request] = fetchMock.mock.calls[0].arguments;
+  assert.equal(url, "https://api.brevo.com/v3/smtp/email");
+  assert.equal(request?.method, "POST");
+  assert.equal(new Headers(request?.headers).get("api-key"), "test-api-key");
+  const body = JSON.parse(String(request?.body));
+  assert.deepEqual(body.sender, { name: "Sellens DSS", email: "sender@example.com" });
+  assert.deepEqual(body.to, [{ email: message.to }]);
+  assert.match(body.textContent, /001234/);
+  assert.match(body.htmlContent, /001234/);
+  await assert.rejects(sendOtpEmail(message), { code: "EMAIL_DELIVERY_FAILED" });
 });
 
 test("auth providers and Google OAuth URL reject untrusted redirect origins without exposing secrets", async () => {
