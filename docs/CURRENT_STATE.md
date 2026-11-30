@@ -1,6 +1,20 @@
 # Project State and Handoff
 
-Updated: 2026-11-29 (Asia/Saigon).
+Updated: 2026-11-30 (Asia/Saigon).
+
+## OTP email delivery on Render Free
+
+Added Gmail API and Brevo HTTPS delivery for registration and password reset
+on `feat/google_auth`. Render Free blocks the default Gmail SMTP ports.
+Gmail API uses dedicated sender OAuth credentials and refreshes access
+automatically. When Gmail API credentials are omitted, the backend uses
+configured Brevo credentials or SMTP. The existing `smtp_enabled` flag
+covers any configured delivery path. Setup is in `backend/README.md`.
+
+Backend production build, including TypeScript, and all 23 unit tests passed.
+Tests covered Gmail token refresh, message encoding, rejected OAuth, and
+Brevo success and rejection with mocked HTTPS. Live inbox delivery still
+requires sender OAuth or Brevo credentials and a backend deploy.
 
 ## Database diagram through migrations 006 and 007
 

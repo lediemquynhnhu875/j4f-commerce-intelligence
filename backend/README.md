@@ -60,7 +60,9 @@ values. Credentials are never public environment variables.
 | `APP_ENV` | Environment label; legacy sample cleanup requires `development` |
 | `CORS_ORIGINS` | Comma-separated exact allowed browser origins; empty denies cross-origin requests |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (or `CLIENT_SECRET`) | Google OAuth Web Client ID & secret for quick login / registration auto-fill |
-| `SMTP_USER` (defaults to `SEED_ADMIN_EMAIL`), `SMTP_PASS` (or `PASSWWORD`) | Gmail address and 16-char App Password used to send 6-digit OTP emails |
+| `SMTP_USER` (defaults to `SEED_ADMIN_EMAIL`), `SMTP_PASS` (or `PASSWWORD`) | Gmail address and App Password for sending OTP via SMTP where the host allows SMTP |
+| `BREVO_API_KEY`, `BREVO_FROM_EMAIL` | Brevo API key and verified sender address for OTP delivery over HTTPS |
+| `GMAIL_API_CLIENT_ID`, `GMAIL_API_CLIENT_SECRET`, `GMAIL_API_REFRESH_TOKEN`, `GMAIL_API_FROM_EMAIL` | OAuth Web client and offline authorization for the Gmail account that sends OTP over HTTPS |
 | `SEED_USER1_EMAIL`, `SEED_USER1_PASSWORD` | Existing first development account / ML import owner |
 | `SEED_USER2_EMAIL`, `SEED_USER2_PASSWORD` | Existing second development account for integration checks |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | Existing development admin for integration checks |
@@ -70,6 +72,30 @@ The URI passes unchanged to `pg`, with channel binding enabled. Pool max is five
 connection/query timeouts are 10 seconds, idle timeout 30 seconds. The supplied
 `sslmode=require` emits a driver compatibility warning; SSL flags were not weakened.
 Credentials, SQL and driver details are not logged or returned in errors.
+
+### OTP on Render Free
+
+Render Free blocks the default Gmail SMTP ports. The backend can send OTP over
+HTTPS using Gmail API or Brevo. Configure the Gmail API credentials in the table
+to use the Gmail sender. When all Gmail API settings are omitted, the backend
+uses configured Brevo credentials or falls back to SMTP. An incomplete
+configuration for a selected provider requires correction.
+
+For Gmail API, enable the API in Google Cloud and create an OAuth Web client
+for the sender, preferably in a separate project from customer sign-in. Add
+`https://developers.google.com/oauthplayground` as an authorized redirect URI.
+In OAuth Playground, use your own OAuth credentials with **Offline** access and
+authorize `https://www.googleapis.com/auth/gmail.send` as the sender account.
+Exchange the authorization code for tokens and save the refresh token in Render.
+External apps in **Testing** issue Gmail refresh tokens that expire after seven
+days. For continuous use, issue the token after the app is **In production**.
+
+Set the chosen provider's variables on the backend service and choose
+**Save, rebuild, and deploy** after the code reaches the service branch.
+Test registration and password reset against an inbox you control.
+[Render Free limits](https://render.com/docs/free#other-limitations)
+· [Gmail API sending](https://developers.google.com/workspace/gmail/api/guides/sending)
+· [Brevo sender setup](https://developers.brevo.com/docs/getting-started-with-senders-and-domains).
 
 ## Database setup
 
