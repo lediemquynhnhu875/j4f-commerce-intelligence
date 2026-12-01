@@ -2,6 +2,23 @@
 
 Updated: 2026-12-02 (Asia/Saigon).
 
+## Team Role Swap (Như ↔ Nhung) and README Live App Link - 2026-12-02
+
+Requested by user on `docs/repo-restructure` (uncommitted). Swapped Như and
+Nhung across project ownership documents so Lê Diễm Quỳnh Như owns **Data
+Science · ML** (`ml/`, `data/` with Mai, model integration with Mai) and Nhung
+owns **Product · QA · Demo** (`docs/`, product scope, QA, human evaluation,
+reports, and demo). Also added the team's live Vercel web app link
+(`https://j4f-commerce-intelligence.vercel.app/`) to the top of `README.md`.
+
+- Files changed: `README.md`, `AGENTS.md`,
+  `docs/decisions/0002-planning-scope-and-ownership.md`,
+  `docs/rules/repository-structure.md`, `docs/CURRENT_STATE.md`.
+- Note: Historical proposed task owners inside `docs/PROJECT_BACKLOG.md` and
+  `specs/` were not rewritten.
+- Verification: checked `git diff` across all modified files. Live Vercel URL
+  reachability was not checked from the sandboxed terminal.
+
 ## Repository Root Cleanup and README Redesign - 2026-12-02
 
 Claude-assisted, requested by Như (docs owner). Branch `docs/repo-restructure`,
