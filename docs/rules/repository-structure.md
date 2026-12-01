@@ -75,6 +75,14 @@
 ## `docs/` - Như
 
 - Product requirements, architecture, data contracts, decisions, evaluation results, test cases, and demo material.
+- `guides/`: end-user guides (the Vietnamese User/Admin guide).
+- `release-notes/`: notes shipped with individual updates; `patches/` holds
+  patch-archive instructions. Do not add new `README_*` files at the root.
+- `competition/`: AISC 2026 slides, write-ups and presentation script. These
+  were added after the note below and have not been reviewed as a report.
+- `assets/diagrams/` for diagrams; `assets/readme/` for root README graphics.
+- The repository root holds only the README, agent rules and build/config
+  files; documents and media go under `docs/`.
 - Use available reports as sources. No complete project/competition report was
   found in the current checkout; do not claim it was reviewed.
 

@@ -1,6 +1,30 @@
 # Project State and Handoff
 
-Updated: 2026-11-30 (Asia/Saigon).
+Updated: 2026-12-02 (Asia/Saigon).
+
+## Repository Root Cleanup and README Redesign - 2026-12-02
+
+Claude-assisted, requested by Như (docs owner). Branch `docs/repo-restructure`,
+cut from `docs/presentation-script`. Uncommitted: the contributor commits and
+pushes. Moves use `git mv`, with file contents unchanged except link fixes.
+
+- Root `README_*.md` → `docs/release-notes/` (kebab-case names); root
+  `README_*.txt` patch instructions → `docs/release-notes/patches/`;
+  `README_HUONG_DAN_SU_DUNG.md` → `docs/guides/huong-dan-su-dung.md`.
+- Competition PDFs/DOCX/PPTX and the presentation script → `docs/competition/`
+  (`AISC26_Mau_Thuyet_Minh_Du_An (1).docx` renamed `..._ban-2.docx`; it differs
+  from the other copy). Root PNG diagrams → `docs/assets/diagrams/`.
+- New `README.md` in Vietnamese with a banner (`docs/assets/readme/banner.svg`)
+  in the web app's palette, shields.io badges, team, metrics, pipeline, six
+  statuses, Mermaid architecture, tree, quick start and a document map.
+- Links updated in `docs/README.md`, the user guide, and two verification
+  notes; `docs/rules/repository-structure.md` records the new `docs/` folders.
+
+Verification: every relative link in `README.md` resolves to an existing path;
+the banner was rendered in headless Chrome. Not done: rendering on GitHub
+(Mermaid, badges, `[!IMPORTANT]`) and owner review. Open: Nhung's full name is
+missing from the README team table; `frontend/src.zip` and `backend/db.zip`
+are committed archives left in place for their owners (Huy, Mai) to decide.
 
 ## Merge of main into feature/ml-taxonomy-and-intervals - 2026-12-02
 
