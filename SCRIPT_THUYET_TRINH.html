@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Script thuyết trình Sellens</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f7f5fb;
+    --surface-2: #efebf7;
+    --ink: #1b1630;
+    --ink-soft: #5b5270;
+    --ink-faint: #8a81a0;
+    --line: #e0dbec;
+    --accent: #7c3aed;
+    --accent-soft: #f1ebfe;
+    --warn: #b45309;
+    --warn-soft: #fef5e7;
+    --good: #0f766e;
+    --good-soft: #e6f4f1;
+    --quote-bar: #c9bdf0;
+    --shadow: 0 1px 2px rgba(27,22,48,.05), 0 8px 24px rgba(27,22,48,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #13101c;
+      --surface: #1b1729;
+      --surface-2: #241f36;
+      --ink: #efecf8;
+      --ink-soft: #b5adc9;
+      --ink-faint: #8178a0;
+      --line: #322b47;
+      --accent: #a78bfa;
+      --accent-soft: #2a2140;
+      --warn: #fbbf24;
+      --warn-soft: #332715;
+      --good: #5eead4;
+      --good-soft: #10302c;
+      --quote-bar: #5b4b8a;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #13101c;
+    --surface: #1b1729;
+    --surface-2: #241f36;
+    --ink: #efecf8;
+    --ink-soft: #b5adc9;
+    --ink-faint: #8178a0;
+    --line: #322b47;
+    --accent: #a78bfa;
+    --accent-soft: #2a2140;
+    --warn: #fbbf24;
+    --warn-soft: #332715;
+    --good: #5eead4;
+    --good-soft: #10302c;
+    --quote-bar: #5b4b8a;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 92px; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px 96px; }
+
+  /* ---------- top bar ---------- */
+  .bar {
+    position: sticky; top: 0; z-index: 20;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar-inner {
+    max-width: 920px; margin: 0 auto; padding: 10px 16px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .brand { font-weight: 700; letter-spacing: .02em; font-size: 15px; margin-right: auto; }
+  .brand span { color: var(--ink-faint); font-weight: 500; }
+  .jump { display: flex; gap: 5px; flex-wrap: wrap; }
+  .jump a {
+    display: inline-block; min-width: 34px; text-align: center;
+    padding: 5px 9px; border-radius: 9px; text-decoration: none;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+    color: var(--ink-soft); background: var(--surface-2);
+    border: 1px solid transparent;
+  }
+  .jump a:hover { color: var(--ink); border-color: var(--line); }
+  .jump a.on { background: var(--accent); color: #fff; }
+  .tools { display: flex; align-items: center; gap: 8px; }
+  button.btn {
+    font: inherit; font-size: 13px; font-weight: 600;
+    padding: 6px 12px; border-radius: 9px; cursor: pointer;
+    background: var(--surface-2); color: var(--ink-soft);
+    border: 1px solid var(--line);
+  }
+  button.btn:hover { color: var(--ink); }
+  .clock {
+    font-variant-numeric: tabular-nums; font-weight: 700; font-size: 15px;
+    padding: 6px 10px; border-radius: 9px;
+    background: var(--accent-soft); color: var(--accent);
+    min-width: 66px; text-align: center;
+  }
+  .clock.over { background: var(--warn-soft); color: var(--warn); }
+
+  /* ---------- header ---------- */
+  header.top { padding: 40px 0 28px; }
+  header.top h1 { font-size: 30px; line-height: 1.2; margin: 0 0 10px; letter-spacing: -.01em; }
+  header.top .sub { color: var(--ink-soft); margin: 0 0 20px; }
+  .meta { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip {
+    font-size: 13px; padding: 5px 11px; border-radius: 999px;
+    background: var(--surface-2); color: var(--ink-soft); border: 1px solid var(--line);
+  }
+  .chip.k { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+
+  /* ---------- generic blocks ---------- */
+  h2.sec { font-size: 21px; margin: 44px 0 14px; letter-spacing: -.01em; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 14px 0; }
+  th, td {
+    text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line);
+    vertical-align: top; overflow-wrap: anywhere;
+  }
+  th { color: var(--ink-faint); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+  td code, p code, li code {
+    font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .88em;
+    background: var(--surface-2); padding: 1px 5px; border-radius: 5px;
+    /* long repo paths must wrap, or the table pushes the page sideways on a phone */
+    overflow-wrap: anywhere;
+  }
+  .callout {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 14px; padding: 16px 18px; margin: 16px 0;
+  }
+  .callout.hero { background: var(--accent-soft); border-color: transparent; }
+  .callout.hero p { margin: 0; font-size: 18px; font-weight: 600; color: var(--accent); }
+
+  /* ---------- slide card ---------- */
+  .slide {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 18px; padding: 26px 26px 22px; margin: 22px 0;
+    box-shadow: var(--shadow);
+    /* no scroll-margin here: html already sets scroll-padding-top, and the two add up */
+  }
+  .slide-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 4px; }
+  .num {
+    font-size: 13px; font-weight: 800; letter-spacing: .08em;
+    color: #fff; background: var(--accent);
+    padding: 4px 10px; border-radius: 8px;
+  }
+  .slide h3 { font-size: 23px; margin: 0; flex: 1 1 260px; letter-spacing: -.01em; }
+  .timing { font-size: 13px; color: var(--ink-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .timing b { color: var(--ink-soft); }
+  .goal { color: var(--ink-soft); font-size: 15px; margin: 8px 0 18px; }
+
+  .label {
+    font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--ink-faint); margin: 22px 0 8px;
+  }
+  /* the spoken text — biggest, most readable thing on the page */
+  .say { border-left: 3px solid var(--quote-bar); padding-left: 18px; }
+  .say p { font-size: 18.5px; line-height: 1.72; margin: 0 0 14px; }
+  .say p:last-child { margin-bottom: 0; }
+  .say strong { font-weight: 700; }
+  .cue { color: var(--accent); font-style: italic; font-weight: 500; }
+  .beat { color: var(--ink-faint); font-style: italic; }
+
+  .note {
+    border-left: 3px solid var(--warn); background: var(--warn-soft);
+    padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 16px 0;
+    font-size: 15px;
+  }
+  .note b { color: var(--warn); }
+  .next {
+    margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--line);
+    font-size: 16px; color: var(--ink-soft);
+  }
+  .next b { color: var(--ink); }
+  .optional {
+    background: var(--good-soft); border-radius: 10px; padding: 12px 16px;
+    font-size: 15.5px; margin: 10px 0;
+  }
+  .optional b { color: var(--good); }
+
+  /* ---------- Q&A ---------- */
+  details {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 0; margin: 10px 0; overflow: hidden;
+  }
+  summary {
+    cursor: pointer; padding: 14px 18px; font-weight: 650; font-size: 16.5px;
+    list-style: none; display: flex; gap: 10px; align-items: baseline;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "?"; color: var(--accent); font-weight: 800; }
+  details[open] summary { border-bottom: 1px solid var(--line); }
+  details .body { padding: 14px 18px 16px 40px; }
+  details .body p { margin: 0 0 10px; font-size: 16.5px; line-height: 1.68; }
+  details .body p:last-child { margin: 0; }
+
+  h3.grp {
+    font-size: 13px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--accent); margin: 30px 0 10px; padding-bottom: 7px;
+    border-bottom: 1px solid var(--line);
+  }
+  ol.cut { padding-left: 22px; }
+  ol.cut li { margin: 7px 0; }
+  ul.tips { padding-left: 20px; }
+  ul.tips li { margin: 10px 0; }
+
+  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 14px; }
+
+  @media (max-width: 620px) {
+    body { font-size: 16px; }
+    .slide { padding: 20px 17px 18px; border-radius: 14px; }
+    .say p { font-size: 17px; }
+    .slide h3 { font-size: 20px; }
+    header.top h1 { font-size: 24px; }
+    .brand { width: 100%; margin-bottom: 4px; }
+  }
+
+  @media print {
+    .bar { display: none; }
+    body { background: #fff; color: #000; font-size: 11.5pt; }
+    .slide { break-inside: avoid; box-shadow: none; border: 1px solid #ccc; background: #fff; }
+    details { break-inside: avoid; }
+    details .body { display: block !important; }
+    .say p { font-size: 12pt; }
+    a { color: #000; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="bar-inner">
+    <div class="brand">Sellens — J4F <span>· lời thoại slide 7→12 · Q&amp;A toàn bài</span></div>
+    <nav class="jump" id="jump">
+      <a href="#s7">7</a><a href="#s8">8</a><a href="#s9">9</a>
+      <a href="#s10">10</a><a href="#s11">11</a><a href="#s12">12</a>
+      <a href="#qa">Q&amp;A</a>
+    </nav>
+    <div class="tools">
+      <div class="clock" id="clock">0:00</div>
+      <button class="btn" id="run">Bắt đầu</button>
+      <button class="btn" id="zero">Reset</button>
+      <button class="btn" id="theme">Giao diện</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<header class="top">
+  <h1>Script thuyết trình — lời thoại slide 7→12, Q&amp;A toàn bài</h1>
+  <p class="sub">Sellens — Hệ thống phân tích hiệu quả bán hàng &amp; phát hiện cơ hội cải thiện sản phẩm. AISC 2026.</p>
+  <div class="meta">
+    <span class="chip k">Tổng 8 phút 15 giây</span>
+    <span class="chip">03 · Dữ liệu &amp; công nghệ (7–10)</span>
+    <span class="chip">04 · Kết quả (11)</span>
+    <span class="chip">05 · Thương mại (12)</span>
+    <span class="chip k">Q&amp;A: 23 câu, phủ cả 15 slide</span>
+  </div>
+</header>
+
+<h2 class="sec">Mạch kể xuyên suốt</h2>
+<p>Sáu slide trả lời sáu câu hỏi nối tiếp nhau. Giữ đúng thứ tự này thì phần trình bày có mạch.</p>
+<table>
+  <thead><tr><th style="white-space:nowrap">Slide</th><th>Câu hỏi người nghe đang có trong đầu</th><th>Câu trả lời cần đọng lại</th></tr></thead>
+  <tbody>
+    <tr><td><b>7</b></td><td>Các bạn có dữ liệu gì, và nó khó ở chỗ nào?</td><td>41.576 sản phẩm, và <b>hơn một nửa bán bằng 0</b></td></tr>
+    <tr><td><b>8</b></td><td>Dữ liệu đó có đáng tin không?</td><td>Làm sạch có kiểm chứng, <b>chủ động loại bỏ trường gây rò rỉ</b></td></tr>
+    <tr><td><b>9</b></td><td>Dựa vào đâu để nói hai sản phẩm là "cùng loại"?</td><td>Danh mục gốc không dùng được → <b>tự chuẩn hóa 155 → 67 nhãn</b></td></tr>
+    <tr><td><b>10</b></td><td>Vậy mỗi sản phẩm được so với ai?</td><td>TF-IDF trong cùng loại, và <b>đủ cơ sở mới kết luận</b></td></tr>
+    <tr><td><b>11</b></td><td>Mô hình của các bạn tốt đến đâu?</td><td><b>Cố tình chọn mô hình yếu hơn</b> vì nó mới dùng được</td></tr>
+    <tr><td><b>12</b></td><td>Rồi sao nữa?</td><td>Có sản phẩm chạy thật, <b>và một kế hoạch đo được</b></td></tr>
+  </tbody>
+</table>
+
+<div class="callout hero">
+  <p>“Hệ thống của chúng em biết khi nào nó không đủ cơ sở để kết luận — và nó nói ra điều đó.”</p>
+</div>
+
+<!-- ===================== SLIDE 7 ===================== -->
+<section class="slide" id="s7">
+  <div class="slide-head">
+    <span class="num">SLIDE 7</span>
+    <h3>Tổng quan dữ liệu &amp; pipeline</h3>
+    <span class="timing"><b>60 giây</b> · kết thúc ở 1:00</span>
+  </div>
+  <p class="goal">Slide mở mục. Nói nhanh, không sa đà. Mục tiêu duy nhất: cài con số 51,8% vào đầu người nghe.</p>
+
+  <div class="label">Lời thoại</div>
+  <div class="say">
+    <p>Phần vừa rồi là ý tưởng. Bây giờ em nói về thứ đứng sau ý tưởng đó: dữ liệu và công nghệ.</p>
+    <p>Chúng em làm việc trên bộ dữ liệu thời trang và phụ kiện của Tiki — <strong>6 tệp CSV, 41.603 bản ghi gốc</strong>. Sau khi làm sạch còn <strong>41.576 sản phẩm</strong>, của <strong>3.807 nhà bán khác nhau</strong>.</p>
+    <p><span class="cue">(chỉ vào dải 5 bước)</span> Dữ liệu đi qua năm bước: làm sạch, chuẩn hóa loại sản phẩm, dựng nhóm sản phẩm tương đồng bằng TF-IDF, đưa vào mô hình, rồi mới ra trạng thái và đề xuất.</p>
+    <p>Nhưng trước hết, xin nói về <strong>con số quyết định toàn bộ thiết kế kỹ thuật của chúng em</strong>. <span class="cue">(chỉ vào dòng dưới cùng)</span></p>
+    <p><strong>51,8% sản phẩm trong bộ dữ liệu có lượng bán bằng 0.</strong> Hơn một nửa.</p>
+    <p>Con số này có hai hệ quả. Một là <strong>không thể dùng một mô hình hồi quy thông thường</strong> để dự đoán doanh số — vì phân phối dồn hết về 0. Nên chúng em tách làm hai phần: một phần trả lời <em>“sản phẩm này có khả năng bán được không”</em>, một phần trả lời <em>“nếu bán được thì khoảng bao nhiêu”</em>.</p>
+    <p>Hai là — và đây mới là điều quan trọng với người bán — <strong>bán bằng 0 không đồng nghĩa với sản phẩm kém.</strong> Nó có thể là sản phẩm tốt chưa ai nhìn thấy. Phân biệt được hai trường hợp đó chính là bài toán chúng em giải.</p>
+  </div>
+
+  <div class="optional">
+    <b>Nếu còn thời gian, thêm 1 câu:</b> Mức độ tập trung còn cực đoan hơn: <strong>1% sản phẩm bán chạy nhất chiếm gần 48% tổng lượng bán</strong>, 10% đầu chiếm 88%. Phần đuôi rất dài — và phần đuôi đó mới là nơi người bán cần được hỗ trợ.
+  </div>
+
+  <div class="next"><b>Chuyển slide:</b> “Để con số nào cũng dùng được, bước đầu tiên phải chắc. Em nói về khâu làm sạch.”</div>
+</section>
+
+<!-- ===================== SLIDE 8 ===================== -->
+<section class="slide" id="s8">
+  <div class="slide-head">
+    <span class="num">SLIDE 8</span>
+    <h3>Từ dữ liệu thô đến dữ liệu sẵn sàng phân tích</h3>
+    <span class="timing"><b>75 giây</b> · kết thúc ở 2:15</span>
+  </div>
+  <p class="goal">Thông điệp là <em>kỷ luật dữ liệu</em>, không phải <em>kỹ thuật phức tạp</em>.</p>
+
+  <div class="label">Lời thoại</div>
+  <div class="say">
+    <p>Sáu tệp CSV được hợp nhất về một bảng duy nhất. Nghe đơn giản nhưng có ba việc phải xử lý.</p>
+    <p><strong>Thứ nhất, trùng lặp.</strong> Chúng em phát hiện <strong>22 dòng trùng hoàn toàn</strong> và <strong>27 mã sản phẩm bị lặp</strong> giữa các tệp. Với các bản ghi lặp, chúng em không xóa bừa — quy tắc là <strong>giữ bản ghi đầy đủ thông tin nhất</strong>, và nếu vẫn bằng nhau thì ưu tiên theo tên tệp nguồn, để kết quả lặp lại được chứ không phụ thuộc thứ tự đọc file.</p>
+    <p><strong>Thứ hai, chuẩn hóa.</strong> Kiểu dữ liệu, đơn vị giá, và tỉ lệ giảm giá được tính lại từ giá gốc và giá bán thay vì tin vào trường có sẵn.</p>
+    <p><strong>Thứ ba — và đây là điểm em muốn nhấn — lựa chọn đặc trưng.</strong></p>
+    <p>Chúng em giữ lại những trường mà <strong>người bán thực sự thay đổi được</strong>: giá, mức giảm giá, số lượng ảnh, có video hay không, độ dài mô tả, tên sản phẩm, thương hiệu, loại sản phẩm.</p>
+    <p>Và chúng em <strong>chủ động loại bỏ</strong> một số trường, dù chúng có sẵn trong dữ liệu. Ví dụ <code>favourite_count</code> — lượt yêu thích. Trường này <strong>tăng lên sau khi sản phẩm đã bán tốt</strong>. Nếu đưa vào mô hình, mô hình sẽ học được rằng “sản phẩm nhiều lượt thích thì bán chạy” — đúng về mặt thống kê, nhưng <strong>vô dụng về mặt hành động</strong>, vì người bán không thể tự tạo ra lượt thích. Tệ hơn, nó làm chỉ số của mô hình <strong>đẹp lên một cách giả tạo</strong>.</p>
+    <p>Nguyên tắc của chúng em: <strong>mô hình chính chỉ được dùng những gì người bán có thể tác động.</strong> Ở slide sau nữa em sẽ cho thấy chúng em đã <strong>đo được</strong> cái giá của nguyên tắc này.</p>
+  </div>
+
+  <div class="next"><b>Chuyển slide:</b> “Dữ liệu sạch rồi, nhưng vẫn còn một vấn đề lớn hơn — và nó nằm ở chính cột danh mục.”</div>
+</section>
+
+<!-- ===================== SLIDE 9 ===================== -->
+<section class="slide" id="s9">
+  <div class="slide-head">
+    <span class="num">SLIDE 9</span>
+    <h3>Taxonomy — chuẩn hóa loại sản phẩm</h3>
+    <span class="timing"><b>90 giây</b> · kết thúc ở 3:45</span>
+  </div>
+  <p class="goal">Slide thể hiện công sức thật của nhóm. Nói chậm hơn hai slide trước.</p>
+
+  <div class="label">Lời thoại</div>
+  <div class="say">
+    <p>Để nói sản phẩm A bán kém hơn kỳ vọng, phải so nó với sản phẩm cùng loại. Vậy “cùng loại” lấy từ đâu? Phản xạ đầu tiên là dùng cột danh mục có sẵn. Chúng em đã thử, và không dùng được.</p>
+    <p><span class="cue">(chỉ cột trái)</span> Danh mục gốc có <strong>155 giá trị khác nhau</strong>, với hai vấn đề.</p>
+    <p><strong>Độ chi tiết không đồng nhất.</strong> Có nhãn rất hẹp như “Vớ cổ cao nam”, lại có nhãn rất rộng như “Thời Trang”. Hai mức đó không so sánh với nhau được.</p>
+    <p><strong>Và nghiêm trọng hơn:</strong> <span class="cue">(chỉ vào con số)</span> <strong>gần 40% sản phẩm có danh mục là “Root”</strong> — tức là gốc cây danh mục, <strong>không mang thông tin gì cả</strong>. Gần 16.600 sản phẩm. Nếu dùng trực tiếp, bốn trên mười sản phẩm sẽ không có nhóm để so sánh.</p>
+    <p>Nên chúng em <strong>tự xây một bộ taxonomy riêng</strong>. <span class="cue">(chỉ cột phải)</span> <strong>67 nhãn loại sản phẩm chuẩn hóa</strong>, như túi đeo chéo, sandal nữ, balo laptop, phụ kiện vệ sinh giày.</p>
+    <p>Nhãn được gán bằng <strong>hệ quy tắc có thứ tự ưu tiên</strong>: ưu tiên cao nhất là quy tắc trên tên sản phẩm, rồi quy tắc giới tính trong tên, rồi danh mục gốc, rồi mô tả. Cuối cùng mới đến fallback theo tệp nguồn khi không còn căn cứ nào khác.</p>
+    <p>Kết quả: <strong>94,8% sản phẩm được gán nhãn bằng quy tắc có căn cứ rõ ràng</strong>, chỉ <strong>5,2% phải dùng fallback</strong> — và chúng em <strong>đánh dấu riêng nhóm fallback này</strong> để không tin nó ngang với nhóm còn lại.</p>
+    <p>Một điểm nữa: bộ nhãn này <strong>không phải do nhóm tự chấm điểm cho mình</strong>. Chúng em có một tập holdout <strong>300 sản phẩm được gán nhãn thủ công độc lập</strong>, không dùng để chỉnh quy tắc.</p>
+  </div>
+
+  <div class="next"><b>Chuyển slide:</b> “Có loại sản phẩm chuẩn rồi, câu hỏi tiếp theo là: trong cùng một loại, so sản phẩm này với chính xác những sản phẩm nào?”</div>
+</section>
+
+<!-- ===================== SLIDE 10 ===================== -->
+<section class="slide" id="s10">
+  <div class="slide-head">
+    <span class="num">SLIDE 10</span>
+    <h3>Mỗi sản phẩm được so sánh với ai?</h3>
+    <span class="timing"><b>105 giây</b> · kết thúc ở 5:30</span>
+  </div>
+  <p class="goal">Cao trào thứ nhất. Dành trọn 30 giây cuối cho phần “từ chối kết luận” — đừng để bị cắt mất.</p>
+
+  <div class="label">Lời thoại</div>
+  <div class="say">
+    <p>Quy trình ghép nhóm đối chiếu đi qua ba bước. <span class="cue">(chỉ lần lượt)</span></p>
+    <p><strong>Bước một — lọc theo loại sản phẩm.</strong> Chỉ so trong cùng một nhãn taxonomy vừa nói. Một chiếc balo không bao giờ bị đem so với một đôi sandal.</p>
+    <p><strong>Bước hai — xếp hạng theo độ tương đồng.</strong> Trong cùng loại, chúng em vector hóa <strong>tên và mô tả sản phẩm bằng TF-IDF</strong> — có dùng cả cụm hai từ, không chỉ từ đơn — rồi đo <strong>cosine similarity</strong> để tìm những sản phẩm giống nhau nhất về nội dung mô tả. Mỗi sản phẩm lấy <strong>tối đa 25 sản phẩm đối chiếu</strong>.</p>
+    <p>Ở bước này có một chi tiết nhỏ nhưng quan trọng: chúng em <strong>loại trừ các sản phẩm của cùng một nhà bán</strong> ra khỏi nhóm đối chiếu. Nếu không, một shop đăng 30 biến thể gần giống nhau sẽ tự so với chính mình, và kết quả sẽ vô nghĩa.</p>
+    <p><strong>Bước ba — kiểm tra chất lượng nhóm.</strong> Và đây là phần em muốn nhấn mạnh nhất.</p>
+    <p>Một nhóm đối chiếu chỉ được chấp nhận khi thỏa <strong>hai điều kiện</strong>: có <strong>ít nhất 15 sản phẩm</strong>, và <strong>độ tương đồng trung bình đạt tối thiểu 0,10</strong>.</p>
+    <p>Nếu không đạt — <span class="cue">(chỉ vào dòng cuối)</span> — <strong>hệ thống không đưa ra cảnh báo.</strong></p>
+    <p>Nó không đoán bừa. Nó trả về trạng thái “chưa đủ dữ liệu”, <strong>nói rõ lý do</strong> là thiếu sản phẩm cùng loại hay nhóm không đủ giống, và <strong>chỉ ra cần gì để phân tích được</strong>.</p>
+    <p>Trong toàn bộ 41.576 sản phẩm, <strong>khoảng 12% rơi vào trạng thái này</strong> và hệ thống <strong>từ chối kết luận về chúng</strong>.</p>
+    <p>Chúng em xem đây là <strong>điểm mạnh, không phải điểm yếu</strong>. Một hệ thống hỗ trợ quyết định mà lúc nào cũng đưa ra lời khuyên — kể cả khi không có cơ sở — thì người bán sẽ mất lòng tin ngay lần đầu làm theo mà không hiệu quả.</p>
+    <p><strong>Hệ thống của chúng em biết khi nào nó không đủ cơ sở để kết luận, và nó nói ra điều đó.</strong></p>
+  </div>
+
+  <div class="next"><b>Chuyển slide:</b> “Khi nhóm đối chiếu đã đạt chuẩn, dữ liệu mới được đưa vào mô hình. Và ở đây chúng em có một lựa chọn mà em nghĩ đáng để nói kỹ.”</div>
+</section>
+
+<!-- ===================== SLIDE 11 ===================== -->
+<section class="slide" id="s11">
+  <div class="slide-head">
+    <span class="num">SLIDE 11</span>
+    <h3>Ba phương pháp, ba vai trò khác nhau</h3>
+    <span class="timing"><b>90 giây</b> · kết thúc ở 7:00</span>
+  </div>
+  <p class="goal">Cao trào thứ hai. Đây <em>không phải</em> slide khoe độ chính xác — đây là slide bảo vệ một lựa chọn thiết kế.</p>
+
+  <div class="note">
+    <b>Cạm bẫy cần tránh:</b> đừng mở đầu bằng “mô hình của chúng em đạt ROC-AUC 0,700”. Con số đó không ấn tượng, và nói kiểu đó là tự đặt mình vào thế yếu. Hãy kể câu chuyện <em>vì sao</em> chúng em chấp nhận con số đó.
+  </div>
+
+  <div class="label">Lời thoại</div>
+  <div class="say">
+    <p>Chúng em xây <strong>ba thứ</strong>, và chúng có <strong>ba vai trò hoàn toàn khác nhau</strong>. <span class="cue">(chỉ lần lượt)</span></p>
+    <p><strong>Thứ nhất — Peer baseline.</strong> Mốc so sánh đơn giản nhất: lấy trung vị của nhóm sản phẩm cùng loại, cùng khoảng giá. Không có học máy gì cả. <strong>ROC-AUC 0,655.</strong> Đây là mức sàn — bất cứ mô hình nào không vượt được con số này thì không đáng tồn tại.</p>
+    <p><strong>Thứ hai — Model A, mô hình chính.</strong> Gồm hai phần như em đã nói: một phần phân loại <em>“có bán được không”</em>, một phần ước lượng <em>“nếu bán thì khoảng bao nhiêu”</em>. Nó chỉ dùng các biến <strong>người bán tác động được</strong>: giá, giảm giá, số ảnh, video, độ dài mô tả, loại sản phẩm. <strong>ROC-AUC 0,700.</strong></p>
+    <p>Vâng — hơn baseline <strong>0,045 điểm</strong>. Khiêm tốn. Em nói thẳng con số đó.</p>
+    <p><strong>Thứ ba — Model B, và đây là phần thú vị.</strong> Model B giống hệt Model A, chỉ <strong>thêm hai biến</strong>: điểm đánh giá và số lượt đánh giá. <strong>ROC-AUC 0,868.</strong></p>
+    <p><span class="beat">(dừng một nhịp)</span></p>
+    <p><strong>Cao hơn Model A tới 0,168 điểm.</strong> Nếu chúng em muốn một con số đẹp để đưa lên slide này, chúng em đã dùng Model B rồi.</p>
+    <p><strong>Nhưng chúng em không dùng.</strong> Vì điểm đánh giá và số lượt đánh giá <strong>chỉ có sau khi sản phẩm đã bán được</strong>. Một sản phẩm chưa bán được đơn nào thì không có đánh giá nào cả — đúng nhóm sản phẩm mà người bán cần giúp đỡ nhất lại là nhóm mô hình đó bất lực.</p>
+    <p>Model B tồn tại trong hệ thống <strong>với đúng một vai trò: làm đối chứng</strong> — để <strong>đo</strong> xem các biến phản hồi thổi chỉ số lên bao nhiêu. Khoảng cách 0,168 đó chính là <strong>cái giá chúng em trả để có một mô hình dùng được</strong>, và chúng em đo được nó.</p>
+    <p>Thêm một điểm cuối về độ tin cậy. Model A <strong>không trả về một con số duy nhất, mà trả về một khoảng.</strong></p>
+    <p>Lấy một ví dụ thật trong dữ liệu của chúng em: một đôi dép nữ, mức tham chiếu là <strong>7,8</strong>, nhưng khoảng tham chiếu là <strong>từ 0,06 đến 71,5</strong>. Sản phẩm này bán được <strong>2 đôi</strong>.</p>
+    <p>Nếu chỉ so với con số 7,8, hệ thống sẽ kêu <em>“bán kém hơn kỳ vọng”</em>. Nhưng 2 <strong>vẫn nằm trong khoảng</strong> — nghĩa là trong nhóm dép nữ tương đồng, bán 2 đôi là chuyện bình thường. Chưa đủ bất thường để làm phiền người bán. Nên <strong>hệ thống im lặng.</strong></p>
+    <p>Chúng em <strong>chỉ cảnh báo khi lượng bán rơi xuống dưới cận dưới của khoảng.</strong></p>
+    <p>Và khoảng này <strong>không phải chúng em tự chọn cho đẹp</strong>. Nó được hiệu chuẩn trên một tập dữ liệu riêng, sao cho chứa được giá trị thật khoảng <strong>90%</strong> số trường hợp — đo lại trên dữ liệu thì đạt <strong>89,8%</strong>.</p>
+    <p><span class="cue">(chỉ sang dải quy trình bên phải)</span> Có mức tham chiếu rồi, hệ thống mới đối chiếu với số bán quan sát, gán trạng thái, sinh bằng chứng và đề xuất việc cần kiểm tra.</p>
+  </div>
+
+  <div class="label">Số liệu dự phòng — chỉ mở ra nếu bị hỏi sâu</div>
+  <table>
+    <thead><tr><th>Chỉ số</th><th>Peer baseline</th><th>Model A</th><th>Model B</th></tr></thead>
+    <tbody>
+      <tr><td>ROC-AUC</td><td>0,655</td><td><b>0,700</b></td><td>0,868</td></tr>
+      <tr><td>PR-AUC</td><td>0,626</td><td>0,688</td><td>0,900</td></tr>
+      <tr><td>Brier <span style="color:var(--ink-faint)">(thấp hơn = tốt hơn)</span></td><td>0,231</td><td>0,219</td><td>0,125</td></tr>
+      <tr><td>Spearman</td><td>0,271</td><td>0,384</td><td>0,733</td></tr>
+    </tbody>
+  </table>
+  <p style="font-size:15px;color:var(--ink-soft)">Huấn luyện trên <b>41.575 dòng</b>, <b>5-fold</b>, chia nhóm <b>theo nhà bán</b> (3.806 nhóm) để một nhà bán không xuất hiện ở cả tập huấn luyện lẫn tập kiểm tra.</p>
+
+  <div class="next"><b>Chuyển slide:</b> “Đó là phần mô hình. Còn đưa nó đến tay người bán thì sao?”</div>
+</section>
+
+<!-- ===================== SLIDE 12 ===================== -->
+<section class="slide" id="s12">
+  <div class="slide-head">
+    <span class="num">SLIDE 12</span>
+    <h3>Từ prototype đến thử nghiệm thực tế</h3>
+    <span class="timing"><b>75 giây</b> · kết thúc ở 8:15</span>
+  </div>
+  <p class="goal">Thông điệp: <strong>đã có thứ chạy thật</strong>, và kế hoạch tiếp theo <strong>đo được</strong>.</p>
+
+  <div class="label">Lời thoại</div>
+  <div class="say">
+    <p>Hệ thống này không dừng ở notebook. <span class="cue">(chỉ phần “ai sẽ dùng”)</span></p>
+    <p>Người dùng mà chúng em nhắm tới là <strong>người bán trực tuyến</strong>, <strong>nhân sự vận hành gian hàng</strong>, và <strong>doanh nghiệp thương mại điện tử vừa và nhỏ</strong> — những người có danh mục đủ lớn để không rà tay được, nhưng chưa đủ nguồn lực cho một đội phân tích riêng.</p>
+    <p><strong>Hiện tại chúng em đã có một ứng dụng web chạy thật</strong>: Next.js cho giao diện và API, <strong>PostgreSQL trên Neon</strong> cho dữ liệu, với đăng nhập phân quyền người dùng và quản trị. Kết quả phân tích được <strong>lưu đóng băng</strong> — nghĩa là xem lại sau vẫn thấy đúng dữ liệu đầu vào tại thời điểm chấm, không bị thay đổi về sau.</p>
+    <p><span class="cue">(chỉ phần hướng thương mại hóa)</span> Về hướng thương mại, chúng em thấy hai dạng: <strong>báo cáo phân tích định kỳ</strong> cho người bán chưa muốn đổi quy trình, và <strong>ứng dụng theo gói</strong> cho người bán muốn theo dõi liên tục.</p>
+    <p><span class="cue">(chỉ ba bước)</span> Và đây là ba bước tiếp theo, theo đúng thứ tự.</p>
+    <p><strong>Một — hoàn thiện tích hợp.</strong> Hiện hệ thống đọc kết quả đã lưu; bước còn lại là đưa mô hình thành một dịch vụ chạy trực tiếp để chấm dữ liệu mới. Em nói rõ: <strong>phần này chúng em chưa làm xong.</strong></p>
+    <p><strong>Hai — thử nghiệm với gian hàng thật.</strong></p>
+    <p><strong>Ba — đo.</strong> Và em muốn nói cụ thể là đo gì, vì “hữu ích” nói suông thì không kiểm chứng được. Chúng em sẽ đo <strong>thời gian từ lúc mở hệ thống đến lúc chọn được sản phẩm cần xử lý</strong>, và <strong>tỉ lệ đề xuất được người bán chấp nhận so với bị từ chối</strong>.</p>
+    <p>Điểm thuận lợi: <strong>hệ thống đã ghi sẵn dữ liệu này rồi</strong>. Mỗi đề xuất đều có nút chấp nhận hoặc từ chối, <strong>từ chối thì bắt buộc nhập lý do</strong>, và toàn bộ được lưu vào lịch sử. Nghĩa là <strong>vòng đánh giá đã nằm sẵn trong sản phẩm</strong>, không phải thứ phải dựng thêm khi đi thử nghiệm.</p>
+  </div>
+
+  <div class="next"><b>Chuyển slide:</b> “Và bây giờ, mời thầy cô xem hệ thống chạy thật.”</div>
+</section>
+
+<!-- ===================== BẢN RÚT GỌN ===================== -->
+<h2 class="sec">Bản rút gọn 6 phút</h2>
+<p>Bỏ theo thứ tự sau — bỏ từ trên xuống, dừng khi đủ:</p>
+<ol class="cut">
+  <li>Bỏ đoạn “1% sản phẩm chiếm 48% lượng bán” ở slide 7</li>
+  <li>Bỏ chi tiết quy tắc trùng lặp ở slide 8, chỉ nói <em>“22 dòng trùng, 27 mã lặp, có quy tắc xử lý lặp lại được”</em></li>
+  <li>Bỏ liệt kê thứ tự ưu tiên quy tắc ở slide 9, giữ lại 94,8% / 5,2%</li>
+  <li>Bỏ ví dụ đôi dép ở slide 11, chỉ giữ câu “chỉ cảnh báo khi rơi dưới cận dưới của khoảng”</li>
+  <li>Bỏ chi tiết loại trừ cùng nhà bán ở slide 10</li>
+  <li>Gộp hai dạng thương mại hóa ở slide 12 thành một câu</li>
+</ol>
+<div class="note">
+  <b>Tuyệt đối không bỏ:</b> 51,8% bán bằng 0 (7) · loại bỏ trường rò rỉ (8) · Root 40% (9) · hai ngưỡng chất lượng và cơ chế từ chối kết luận (10) · khoảng cách Model A và B (11) · “phần tích hợp chưa làm xong” (12).
+</div>
+
+<!-- ===================== Q&A ===================== -->
+<h2 class="sec" id="qa">Giám khảo có thể hỏi gì</h2>
+<p>23 câu, chia 5 nhóm theo chủ đề để tra nhanh khi đang đứng trên sân khấu. Mỗi câu trả lời viết để nói trong <b>30–60 giây</b>.</p>
+
+<h3 class="grp">A · Bài toán và giá trị (slide 1–6)</h3>
+<details>
+  <summary>Sàn đã có công cụ phân tích sẵn rồi, sao người bán cần thêm hệ thống này?</summary>
+  <div class="body">
+    <p>Công cụ của sàn trả lời <em>“sản phẩm của bạn bán được bao nhiêu”</em>. Nó không trả lời <em>“bao nhiêu là đủ với sản phẩm như thế này”</em>. Một đôi dép bán 2 đôi là tốt hay kém, phụ thuộc hoàn toàn vào việc những đôi dép tương tự bán được bao nhiêu.</p>
+    <p>Chúng em cung cấp đúng phần bối cảnh đó: <strong>mức tham chiếu từ nhóm sản phẩm tương đồng</strong>, kèm bằng chứng và việc cần kiểm tra.</p>
+  </div>
+</details>
+
+<details>
+  <summary>“Bán ít không có nghĩa là không tiềm năng” — căn cứ ở đâu?</summary>
+  <div class="body">
+    <p>Ở phân phối thật của dữ liệu. <strong>51,8% sản phẩm có lượng bán bằng 0</strong>, và <strong>1% sản phẩm bán chạy nhất chiếm gần 48% tổng lượng bán</strong>. Tuyệt đại đa số sản phẩm nằm ở phần đuôi rất dài.</p>
+    <p>Nếu xếp hạng theo doanh số rồi bỏ phần đuôi, người bán sẽ bỏ qua gần như toàn bộ danh mục. Hệ thống của chúng em tách trong phần đuôi đó ra hai nhóm khác hẳn nhau: <strong>bán 0 nhưng nhóm tương đồng bán được</strong> (tiềm năng chưa khai thác) và <strong>bán 0 mà nhóm tương đồng cũng không bán được</strong> (khó bán).</p>
+  </div>
+</details>
+
+<details>
+  <summary>Khác gì một dashboard BI thông thường?</summary>
+  <div class="body">
+    <p>Ba điểm. Dashboard <strong>hiển thị số</strong>; chúng em <strong>so số đó với một mốc tham chiếu có cơ sở</strong>. Dashboard để người dùng tự diễn giải; chúng em <strong>gắn mỗi kết luận với bằng chứng cụ thể</strong> — giá cao hơn trung vị nhóm bao nhiêu phần trăm, ít hơn bao nhiêu ảnh.</p>
+    <p>Và dashboard luôn hiển thị mọi thứ; chúng em <strong>im lặng khi không đủ cơ sở</strong>, với 12% sản phẩm.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Ở một cuộc thi AI, sao không dùng LLM để sinh đề xuất?</summary>
+  <div class="body">
+    <p>Vì đề xuất của chúng em phải <strong>truy được về một con số cụ thể trong dữ liệu</strong>. Khi hệ thống nói “bổ sung ảnh”, nó kèm bằng chứng “sản phẩm có 3 ảnh, trung vị nhóm đối chiếu là 8”.</p>
+    <p>Một LLM sinh câu khuyên nghe hay hơn, nhưng <strong>không kiểm chứng được</strong> và có thể bịa. Trong một sản phẩm mà người bán phải bỏ tiền và công ra làm theo, <strong>khả năng truy vết quan trọng hơn khả năng diễn đạt</strong>.</p>
+    <p>Chỗ LLM hợp lý là ở bước sau: diễn giải lại bằng chứng đã có cho dễ đọc — không phải tự nghĩ ra bằng chứng.</p>
+  </div>
+</details>
+
+<h3 class="grp">B · Dữ liệu và taxonomy (slide 7–9)</h3>
+<details>
+  <summary>Độ chính xác của taxonomy là bao nhiêu?</summary>
+  <div class="body">
+    <p>Trên tập holdout 300 sản phẩm gán nhãn độc lập, nhãn phiên bản cũ đạt <strong>63%</strong>. Ngưỡng chấp nhận nội bộ của nhóm là 85% và <strong>chưa đạt</strong>, nên toàn bộ kết quả hiện tại chúng em công bố ở dạng <strong>giả thuyết cần rà soát</strong>.</p>
+    <p>Lý do đã xác định được: phiên bản v2 thêm 8 nhãn unisex trong khi nhãn holdout giữ chuẩn cũ, nên một phần sai lệch là do lệch bộ nhãn. Trên tập phát triển 200 mẫu, độ chính xác là <strong>81%</strong>.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Tại sao lại là 67 nhãn mà không phải con số khác?</summary>
+  <div class="body">
+    <p>67 không phải con số chúng em chọn, mà là kết quả của <strong>hai ràng buộc ngược chiều</strong>. Một là phải đủ chi tiết để so sánh có nghĩa — không thể gộp sandal với boots. Hai là mỗi nhãn phải <strong>đủ lớn để dựng được nhóm đối chiếu 15 sản phẩm</strong>.</p>
+    <p>Chúng em đo được ranh giới đó: nhãn <code>boots unisex</code> có 8 sản phẩm thì <strong>cả 8 đều thiếu peer</strong>; <code>đồng hồ</code> có 11 sản phẩm thì <strong>cả 11 đều thiếu</strong>. Còn <code>giày unisex</code> 19 sản phẩm thì không con nào thiếu.</p>
+    <p>Với 67 nhãn, trung vị là <strong>447 sản phẩm mỗi nhãn</strong> và chỉ <strong>1,4% sản phẩm</strong> bị loại vì thiếu peer. Tách mịn hơn thì con số đó tăng nhanh.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Tại sao bỏ lượt yêu thích? Nó là tín hiệu tốt mà.</summary>
+  <div class="body">
+    <p>Vì nó là tín hiệu <strong>đến sau kết quả</strong>, không phải trước. Mục tiêu của chúng em không phải dự đoán chính xác nhất, mà là <strong>đưa ra việc người bán làm được</strong>.</p>
+    <p>Model B chính là phép đo cho quyết định đó: chênh lệch <strong>0,168 ROC-AUC</strong> là cái giá chúng em chấp nhận trả.</p>
+  </div>
+</details>
+
+<details>
+  <summary>41.576 sản phẩm có đủ lớn không?</summary>
+  <div class="body">
+    <p>Đây là snapshot của ngành hàng thời trang, không phải toàn sàn. Chúng em không khẳng định kết quả tổng quát cho mọi ngành hàng.</p>
+    <p>Điều chúng em khẳng định là <strong>quy trình</strong> — làm sạch, taxonomy, nhóm đối chiếu, ngưỡng chất lượng — <strong>áp dụng lại được</strong> cho tập dữ liệu khác.</p>
+  </div>
+</details>
+
+<h3 class="grp">C · Mô hình và phương pháp (slide 10–11)</h3>
+<details>
+  <summary>Model A và B cụ thể dùng mô hình gì, mỗi phần đóng vai trò gì?</summary>
+  <div class="body">
+    <p>Cả hai đều là <strong>gradient boosting trên cây quyết định</strong> — LightGBM nếu có, mặc định là <code>HistGradientBoosting</code> của scikit-learn. <strong>Khác biệt duy nhất là tập biến đầu vào</strong>, không phải thuật toán.</p>
+    <p>Model A là <strong>mô hình hai phần</strong>. Phần một là <strong>bộ phân loại</strong>, trả lời <em>“có bán được không”</em>, học trên toàn bộ sản phẩm. Phần hai là <strong>bộ hồi quy trên log(số bán)</strong>, trả lời <em>“nếu bán thì bao nhiêu”</em>, và <strong>chỉ học trên những sản phẩm đã bán được ít nhất 1 đơn</strong>. Nhân hai phần lại ra mức tham chiếu.</p>
+    <p>Phải tách vì 51,8% sản phẩm bán bằng 0 — để chung thì khối 0 kéo mô hình về gần 0 hết.</p>
+    <p>Biến của Model A: giá, mức giảm giá, độ dài mô tả, độ dài tên, số ảnh, có video, hình thức giao hàng, loại sản phẩm. Model B là <strong>đúng Model A cộng thêm 2 biến</strong>: điểm đánh giá và số lượt đánh giá — và nó <strong>không trả lời câu hỏi nào cho người dùng</strong>, nó chỉ là thước đo rò rỉ.</p>
+    <p>Huấn luyện <strong>5-fold, chia nhóm theo nhà bán</strong> (3.806 nhóm), dùng dự đoán out-of-fold — một nhà bán không bao giờ nằm ở cả tập huấn luyện lẫn tập kiểm tra.</p>
+  </div>
+</details>
+
+<details>
+  <summary>ROC-AUC 0,700 là thấp mà?</summary>
+  <div class="body">
+    <p>Đúng, và chúng em không giấu. <strong>Một</strong>, baseline là 0,655 — bài toán khó vì hơn một nửa sản phẩm bán bằng 0 và dữ liệu chỉ là <strong>snapshot tĩnh</strong>: không lượt xem, không tồn kho, không lịch sử giá.</p>
+    <p><strong>Hai</strong>, chúng em <strong>cố ý bỏ</strong> các biến mạnh nhất vì chúng không hành động được — Model B cho thấy nếu dùng thì lên 0,868.</p>
+    <p><strong>Ba</strong>, và quan trọng nhất: sản phẩm này <strong>không bán độ chính xác dự đoán</strong>. Nó không nói “sẽ bán được 50 cái”, nó nói “bán thấp hơn nhóm tương đồng, đây là bằng chứng, đây là việc nên kiểm tra”.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Làm sao các bạn tránh cảnh báo sai?</summary>
+  <div class="body">
+    <p>Bằng cách <strong>không so với một con số, mà so với một khoảng</strong>. Ví dụ thật: một đôi dép nữ có mức tham chiếu 7,8 nhưng khoảng tham chiếu là <strong>0,06 đến 71,5</strong>; sản phẩm bán được 2 đôi.</p>
+    <p>Nếu so với 7,8 thì hệ thống sẽ kêu “bán kém”, nhưng 2 vẫn <strong>nằm trong khoảng</strong> — trong nhóm dép nữ tương đồng, bán 2 đôi là bình thường, nên <strong>hệ thống im lặng</strong>. Chúng em chỉ cảnh báo khi lượng bán <strong>rơi xuống dưới cận dưới</strong>.</p>
+    <p>Khoảng này được <strong>hiệu chuẩn bằng conformal prediction</strong> trên một nửa dữ liệu dành riêng, mục tiêu chứa giá trị thật 90% số trường hợp, đo lại đạt <strong>89,8%</strong>.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Sao không dùng embedding hay BERT thay cho TF-IDF?</summary>
+  <div class="body">
+    <p>Ba lý do. TF-IDF cho <strong>kết quả giải thích được</strong> — chỉ ra chính xác từ khóa nào làm hai sản phẩm giống nhau, phù hợp với hệ thống mà mọi kết luận phải kèm bằng chứng.</p>
+    <p>Nó <strong>chạy được trên toàn bộ 41.576 sản phẩm mà không cần GPU</strong>. Và dữ liệu ở đây là tên, mô tả sản phẩm thương mại điện tử, vốn giàu từ khóa đặc trưng. Embedding là hướng mở rộng rõ ràng ở bước sau.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Ngưỡng 15 peer và 0,10 lấy từ đâu?</summary>
+  <div class="body">
+    <p>Đây là <strong>ngưỡng do nhóm đặt</strong>, không phải tối ưu từ dữ liệu — và chúng em ghi rõ trong tài liệu. 15 là số tối thiểu để trung vị không bị vài sản phẩm cá biệt kéo lệch. 0,10 là mức mà khi rà soát thủ công, các cặp sản phẩm bắt đầu thực sự giống nhau.</p>
+    <p>Toàn bộ ngưỡng nằm trong <strong>một file cấu hình duy nhất</strong> và hiệu chỉnh được khi có dữ liệu đánh giá của người dùng thật.</p>
+  </div>
+</details>
+
+<h3 class="grp">D · Sản phẩm, vận hành và demo (slide 12–13)</h3>
+<details>
+  <summary>Hệ thống đã chạy thật chưa, hay mới là mô phỏng?</summary>
+  <div class="body">
+    <p>Giao diện, API, cơ sở dữ liệu và phân quyền <strong>chạy thật</strong> trên PostgreSQL. Dữ liệu hiển thị là <strong>kết quả ML thật đã chấm</strong>, nhập vào cơ sở dữ liệu.</p>
+    <p>Phần <strong>chưa có là mô hình chạy trực tiếp</strong> — hiện hệ thống đọc kết quả đã lưu chứ chưa chấm dữ liệu mới theo yêu cầu. Đó đúng là bước một trong lộ trình.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Hệ thống có xử lý dữ liệu real-time không? Trên sàn, lượt mua cập nhật liên tục.</summary>
+  <div class="body">
+    <p>Hiện tại <strong>không</strong>, và đây là lựa chọn có chủ đích chứ không phải thiếu sót.</p>
+    <p><strong>Thứ nhất</strong>, đại lượng chúng em so sánh là <strong>đại lượng chậm</strong>: mức tham chiếu tính từ trung vị của 25 sản phẩm tương đồng, một đơn hàng mới gần như không làm dịch chuyển nó.</p>
+    <p><strong>Thứ hai</strong>, hành động được đề xuất cũng chậm — bổ sung ảnh, sửa mô tả, rà giá cần vài ngày để làm và vài tuần để thấy kết quả; cảnh báo theo giây cho việc đó là nhiễu.</p>
+    <p><strong>Thứ ba</strong>, và đây là lý do thiết kế: <strong>kết quả phải đóng băng để kiểm chứng được</strong>. Mỗi lần chấm lưu kèm toàn bộ dữ liệu đầu vào tại thời điểm đó, và bảng lịch sử có <strong>trigger ở tầng database chặn mọi thao tác sửa</strong>. Nếu số chảy liên tục, người bán xem lại đề xuất tuần trước sẽ thấy con số đã khác và không kiểm chứng được nữa.</p>
+    <p>Mô hình phù hợp là <strong>chấm theo mẻ định kỳ</strong> — mỗi đêm hoặc mỗi tuần. Kiến trúc hiện tại đã sẵn: mỗi lần chấm là một bản ghi <code>analysis_runs</code> riêng, có phiên bản mô hình, phiên bản quy tắc và checksum dữ liệu nguồn; chấm lại là <strong>thêm lần chạy mới, không ghi đè</strong>.</p>
+    <p>Khi nào mới thực sự cần gần real-time? Khi có <strong>dữ liệu lượt xem và tồn kho</strong> — lúc đó mới phân biệt được “không ai thấy” với “thấy mà không mua”.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Đo thời gian và tính hữu ích của đề xuất có tác dụng gì?</summary>
+  <div class="body">
+    <p>Hai nhóm người dùng, hai mục đích.</p>
+    <p><strong>Với người bán, đo thời gian là để kiểm chứng lời hứa cốt lõi của sản phẩm.</strong> Hệ thống hứa giúp <em>ưu tiên</em> — thay vì rà tay hàng nghìn sản phẩm thì biết ngay nên xử lý cái nào trước. Nếu dùng hệ thống mà vẫn mất 20 phút như rà tay thì nó thất bại, dù mô hình chính xác đến đâu.</p>
+    <p><strong>Với người vận hành, tỉ lệ chấp nhận là cách duy nhất biết quy tắc nào đang nói bậy.</strong> Hệ thống có 6 quy tắc sinh đề xuất, và ngưỡng của chúng do nhóm <strong>đặt bằng phán đoán</strong>.</p>
+    <p>Vì mỗi đề xuất đều ghi chấp nhận hay từ chối kèm lý do bắt buộc, nên tính được tỉ lệ chấp nhận <strong>theo từng quy tắc</strong>: quy tắc nào bị từ chối 80% thì ngưỡng sai, phải chỉnh hoặc tắt; gom nhóm lý do từ chối lại thì biết <strong>sai ở đâu</strong>. Đây là <strong>cơ chế duy nhất để hệ thống học từ người thật</strong>, vì dữ liệu snapshot không chứa phán đoán của người bán.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Dữ liệu trong bản demo là thật hay dựng lên?</summary>
+  <div class="body">
+    <p>Thật. Demo chạy trên <strong>225 sản phẩm có kết quả phân tích</strong>, lấy từ chính snapshot 41.576 sản phẩm, kèm phân tích và đề xuất do pipeline sinh ra.</p>
+    <p>Chúng em chọn mẫu sao cho <strong>tỉ lệ bốn trạng thái khớp với toàn bộ corpus trong vòng 0,16 điểm phần trăm</strong> — để bản demo phản ánh đúng thực tế chứ không phải phiên bản được tô hồng. Ảnh sản phẩm là ảnh thật lấy từ tin đăng.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Chi phí vận hành thế nào?</summary>
+  <div class="body">
+    <p>Rất thấp, và đó là chủ ý. Toàn bộ pipeline <strong>chạy trên CPU, không cần GPU</strong> — TF-IDF và gradient boosting trên cây đều không đòi phần cứng đặc biệt. Cơ sở dữ liệu dùng gói miễn phí của Neon cho giai đoạn này.</p>
+    <p>Vì chấm theo mẻ định kỳ chứ không real-time, chi phí tính toán chỉ phát sinh mỗi kỳ chấm. Giới hạn thật là <strong>dung lượng lưu trữ</strong> khi mở rộng lên toàn bộ corpus, và đó là thứ cần nâng gói khi đi thử nghiệm.</p>
+  </div>
+</details>
+
+<h3 class="grp">E · Đạo đức, rủi ro và mở rộng (slide 14–15)</h3>
+<details>
+  <summary>Ghi lại lịch sử thao tác và lý do của người dùng có vi phạm quyền riêng tư không?</summary>
+  <div class="body">
+    <p>Theo đánh giá của chúng em là không, vì ba lý do — nhưng em xin nói cả phần chưa làm.</p>
+    <p><strong>Một, hệ thống không chứa dữ liệu người mua.</strong> Không một dòng nào. Dữ liệu sản phẩm là <strong>tin đăng công khai</strong>. Không tên khách, không đơn hàng, không địa chỉ. Số đánh giá và điểm đánh giá chỉ là <strong>số đếm tổng hợp</strong>, không phải nội dung hay danh tính người đánh giá.</p>
+    <p><strong>Hai, thứ được ghi là nhật ký công việc, không phải hành vi cá nhân.</strong> Bảng lịch sử lưu: ai thao tác, loại sự kiện, trạng thái trước và sau, lý do, thời điểm — giống lịch sử chỉnh sửa của một tài liệu dùng chung. Mục đích là <strong>truy vết được quyết định</strong>, không phải giám sát nhân viên.</p>
+    <p><strong>Ba, dữ liệu cá nhân thu ở mức tối thiểu.</strong> Bảng người dùng có đúng <strong>4 trường</strong>: họ tên, email, mật khẩu đã băm, vai trò. Không số điện thoại, không địa chỉ, không giấy tờ tùy thân. Mật khẩu băm bằng <strong>scrypt có salt</strong>, phiên đăng nhập <strong>lưu dạng băm</strong> chứ không lưu token thô.</p>
+    <p><strong>Phần chúng em chưa làm:</strong> chưa có chính sách thời hạn lưu trữ, và <strong>chưa có đường xóa dữ liệu cá nhân</strong>. Đây là mâu thuẫn thiết kế thật — bảng lịch sử cố ý làm <strong>chỉ-thêm, có trigger chặn sửa xóa</strong> để bảo đảm toàn vẹn kiểm toán, nhưng điều đó <strong>xung đột với quyền được xóa</strong> theo Nghị định 13/2023. Hướng xử lý là <strong>tách danh tính khỏi nhật ký</strong>: lịch sử chỉ giữ mã ẩn danh, xóa thì xóa bản ghi danh tính.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Làm sao biết đề xuất của hệ thống thực sự làm tăng doanh số?</summary>
+  <div class="body">
+    <p><strong>Hiện tại chúng em không biết, và chúng em không tuyên bố điều đó.</strong> Toàn bộ tài liệu dự án ghi rõ: đây là <strong>giả thuyết từ dữ liệu snapshot, không xác định nhân quả</strong>.</p>
+    <p>Hệ thống quan sát được rằng sản phẩm bán tốt trong nhóm thường có nhiều ảnh hơn. Nó <strong>không chứng minh</strong> rằng thêm ảnh sẽ làm tăng doanh số — có thể cùng một người bán chuyên nghiệp vừa chụp nhiều ảnh vừa làm tốt mọi thứ khác.</p>
+    <p>Ngay cả so sánh trước–sau cũng không chứng minh được, vì còn mùa vụ, giá đối thủ, thay đổi thuật toán sàn. Muốn kết luận nhân quả thì cần <strong>thử nghiệm có đối chứng</strong> — chọn ngẫu nhiên một nửa số sản phẩm để áp dụng đề xuất, giữ nửa còn lại làm nhóm đối chứng. Đó là việc của bước thử nghiệm với gian hàng thật.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Nếu người bán làm theo đề xuất mà không hiệu quả thì sao?</summary>
+  <div class="body">
+    <p>Đây là rủi ro chúng em xử lý ngay trong thiết kế, bằng ba lớp.</p>
+    <p><strong>Một</strong>, mỗi đề xuất đều kèm <strong>bằng chứng quan sát được</strong> và một <strong>việc cần xác minh</strong> — hệ thống nói “hãy kiểm tra”, không nói “hãy làm”. <strong>Hai</strong>, ngôn ngữ trong toàn bộ sản phẩm dùng từ <em>mức bán tham chiếu</em>, không bao giờ dùng <em>dự báo doanh số</em>. <strong>Ba</strong>, người bán có thể <strong>từ chối kèm lý do</strong>, và dữ liệu đó quay lại chỉnh quy tắc.</p>
+    <p>Rủi ro lớn nhất không phải một đề xuất sai, mà là <strong>người bán mất lòng tin vì bị cảnh báo tràn lan</strong>. Đó chính là lý do hệ thống <strong>im lặng với 12% sản phẩm không đủ cơ sở</strong>.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Mở rộng sang ngành hàng khác, hoặc nhiều cửa hàng, thì sao?</summary>
+  <div class="body">
+    <p>Phần <strong>quy trình giữ nguyên</strong>: làm sạch, taxonomy, nhóm đối chiếu bằng TF-IDF, mô hình hai phần, ngưỡng chất lượng.</p>
+    <p>Phần <strong>phải làm lại là taxonomy</strong> — 67 nhãn này là của ngành hàng thời trang, sang điện tử hay thực phẩm thì bộ nhãn khác hẳn. Mô hình cũng phải huấn luyện lại vì tương quan giữa giá, ảnh và doanh số mỗi ngành mỗi khác.</p>
+    <p>Với đa cửa hàng, điểm cần lưu ý là <strong>nhóm đối chiếu nên cắt ngang nhiều cửa hàng</strong> mới có ý nghĩa — một cửa hàng tự so với chính mình thì không học được gì. Việc đó đặt ra bài toán phân quyền dữ liệu, và nhóm đã có một đề xuất lược đồ cho hướng này nhưng <strong>chưa áp dụng</strong>.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Nhóm 4 người chia việc thế nào?</summary>
+  <div class="body">
+    <p><strong>Nhung</strong> phụ trách khoa học dữ liệu và mô hình. <strong>Mai</strong> phụ trách đường ống dữ liệu, cơ sở dữ liệu và backend. <strong>Huy</strong> phụ trách giao diện và trải nghiệm. <strong>Như</strong> phụ trách sản phẩm, kiểm thử, đánh giá của người thật và phần trình bày.</p>
+    <p>Toàn bộ quyết định ảnh hưởng nhiều thành phần đều được ghi lại dạng văn bản trong repo, nên ai vào sau vẫn đọc được lý do.</p>
+  </div>
+</details>
+
+<!-- ===================== SỐ LIỆU ===================== -->
+<h2 class="sec">Nguồn số liệu</h2>
+<p>Mọi con số đều kiểm chứng được trong repo. Nếu giám khảo hỏi nguồn:</p>
+<table>
+  <thead><tr><th>Con số</th><th>Nguồn trong repo</th></tr></thead>
+  <tbody>
+    <tr><td>41.603 bản ghi gốc · 41.576 sản phẩm sạch · 6 tệp CSV</td><td><code>ml/reports/metrics/data_quality_report.json</code></td></tr>
+    <tr><td>22 dòng trùng hoàn toàn · 27 mã sản phẩm lặp</td><td><code>data_quality_report.json</code></td></tr>
+    <tr><td>Loại bỏ <code>favourite_count</code>, <code>date_created_raw</code></td><td><code>data_quality_report.json</code> → <code>excluded_from_logic</code></td></tr>
+    <tr><td>51,8% lượng bán bằng 0 · 3.807 nhà bán · top 1% chiếm 47,8%</td><td><code>ml/notebooks/AISC26_Tiki_Current_EDA_Taxonomy_Audit.ipynb</code></td></tr>
+    <tr><td>155 danh mục gốc · 67 nhãn taxonomy v2</td><td>notebook EDA · <code>ml/reports/metrics/taxonomy_v2_run.json</code></td></tr>
+    <tr><td>“Root” chiếm 39,9% (16.595 sản phẩm)</td><td>tính trực tiếp từ <code>data/processed/products_full.json</code></td></tr>
+    <tr><td>94,8% gán bằng quy tắc · 5,2% fallback</td><td><code>taxonomy_v2_run.json</code> → <code>rule_coverage</code></td></tr>
+    <tr><td>TF-IDF 1–2 gram, cosine, loại trừ cùng nhà bán</td><td><code>ml/src/peers/build.py</code></td></tr>
+    <tr><td>25 peer · tối thiểu 15 · tương đồng ≥ 0,10</td><td><code>ml/config/pipeline.yml</code></td></tr>
+    <tr><td>~12% “chưa đủ dữ liệu” (5.128/41.576)</td><td><code>ml/reports/metrics/scoring_mvp_v2.json</code></td></tr>
+    <tr><td>ROC-AUC 0,655 / 0,700 / 0,868 và toàn bộ bảng chỉ số</td><td><code>ml/reports/metrics/model_metrics_v2.json</code></td></tr>
+    <tr><td>41.575 dòng · 5 fold · 3.806 nhóm nhà bán</td><td><code>model_metrics_v2.json</code></td></tr>
+    <tr><td>Khoảng tham chiếu: mục tiêu 90%, đạt 89,8%</td><td><code>model_metrics_v2.json</code> → <code>prediction_coverage_all</code></td></tr>
+    <tr><td>Holdout 63% · phát triển 81% · ngưỡng 85% chưa đạt</td><td><code>taxonomy_v2_run.json</code> · <code>ml/README.md</code></td></tr>
+    <tr><td>Web/API/DB thật, inference chưa có</td><td><code>docs/CURRENT_STATE.md</code> → <em>Observed State</em></td></tr>
+    <tr><td>Chấp nhận/từ chối kèm lý do bắt buộc, có lịch sử</td><td><code>docs/rules/data-contracts.md</code> · <code>backend/README.md</code></td></tr>
+  </tbody>
+</table>
+
+<!-- ===================== LỆCH SỐ ===================== -->
+<h2 class="sec">Hai chỗ lệch nhỏ trên slide</h2>
+<p>Không ảnh hưởng nội dung, sửa nếu còn kịp:</p>
+<div class="callout">
+  <p style="margin:0 0 10px"><b>Slide 7</b> ghi <code>51,82%</code>; giá trị tính được là <code>0,51828</code> → làm tròn đúng là <b>51,83%</b>. Nói “gần 52%” hoặc “hơn một nửa” là an toàn nhất.</p>
+  <p style="margin:0"><b>Slide 9</b> ghi <code>Root chiếm 39,89%</code>; tính lại trên snapshot hiện tại được <b>39,91%</b> (16.595 / 41.576). Nói <b>“gần 40%”</b> là chuẩn và dễ nhớ hơn.</p>
+</div>
+
+<!-- ===================== LƯU Ý ===================== -->
+<h2 class="sec">Lưu ý khi trình bày</h2>
+<ul class="tips">
+  <li><strong>Hai cao trào: slide 10 và slide 11.</strong> Slide 10 là “hệ thống biết khi nào nó không biết”. Slide 11 là “chúng em cố tình chọn mô hình yếu hơn”. Giữ năng lượng cho hai slide này.</li>
+  <li>Bốn con số cần nói <strong>chậm và rõ</strong>: <strong>51,8%</strong> — <strong>gần 40% danh mục là Root</strong> — <strong>12% hệ thống từ chối kết luận</strong> — <strong>0,700 so với 0,868</strong>.</li>
+  <li>Khi nói về giới hạn (holdout 63%, ROC-AUC 0,700, inference chưa xong), <strong>không xin lỗi và không hạ giọng</strong>. Trình bày như lựa chọn phương pháp có đo đạc. Ở một cuộc thi dữ liệu, nhóm biết rõ điểm yếu của mình được đánh giá cao hơn nhóm giấu nó.</li>
+  <li>Tránh từ <strong>“dự đoán doanh số”</strong>. Dùng <strong>“mức bán tham chiếu”</strong>. Hệ thống <strong>không dự báo tương lai</strong>, nó <strong>đối chiếu hiện trạng</strong> — đây là ranh giới toàn bộ tài liệu dự án giữ nhất quán.</li>
+  <li>Slide 11 <strong>đừng mở đầu bằng con số 0,700</strong>. Mở bằng “ba thứ, ba vai trò”.</li>
+</ul>
+
+<footer>
+  Sellens — J4F · AISC 2026 · Bản Markdown nguồn: <code>SCRIPT_THUYET_TRINH_DU_LIEU_CONG_NGHE.md</code><br>
+  Mẹo: <b>Ctrl/Cmd + P</b> để in — bản in tự mở hết phần Q&amp;A và bỏ thanh điều hướng.
+</footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- theme toggle (falls back silently if storage is unavailable) ----
+  var root = document.documentElement;
+  try {
+    var saved = localStorage.getItem("sellens-script-theme");
+    if (saved === "dark" || saved === "light") root.setAttribute("data-theme", saved);
+  } catch (e) {}
+
+  document.getElementById("theme").addEventListener("click", function () {
+    var now = root.getAttribute("data-theme");
+    if (!now) {
+      var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      now = prefersDark ? "dark" : "light";
+    }
+    var next = now === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("sellens-script-theme", next); } catch (e) {}
+  });
+
+  // ---- stopwatch against the 8:15 target ----
+  var TARGET = 495; // seconds
+  var clock = document.getElementById("clock");
+  var runBtn = document.getElementById("run");
+  var elapsed = 0, ticking = null;
+
+  function render() {
+    var m = Math.floor(elapsed / 60), s = elapsed % 60;
+    clock.textContent = m + ":" + (s < 10 ? "0" : "") + s;
+    clock.classList.toggle("over", elapsed > TARGET);
+  }
+  function stop() {
+    clearInterval(ticking); ticking = null; runBtn.textContent = "Tiếp tục";
+  }
+  runBtn.addEventListener("click", function () {
+    if (ticking) { stop(); return; }
+    runBtn.textContent = "Tạm dừng";
+    ticking = setInterval(function () { elapsed++; render(); }, 1000);
+  });
+  document.getElementById("zero").addEventListener("click", function () {
+    if (ticking) stop();
+    elapsed = 0; runBtn.textContent = "Bắt đầu"; render();
+  });
+  render();
+
+  // ---- highlight the slide currently on screen ----
+  var links = Array.prototype.slice.call(document.querySelectorAll("#jump a"));
+  var targets = links
+    .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+    .filter(Boolean);
+
+  // The last section that has reached the band just under the sticky bar wins.
+  // A generous band keeps the right link lit after an anchor jump, where the
+  // target lands below the bar rather than exactly on it.
+  function mark() {
+    var best = targets.length ? targets[0] : null;
+    targets.forEach(function (el) {
+      if (el.getBoundingClientRect().top <= 200) best = el;
+    });
+    links.forEach(function (a) {
+      a.classList.toggle("on", best !== null && a.getAttribute("href") === "#" + best.id);
+    });
+  }
+  var queued = false;
+  window.addEventListener("scroll", function () {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { mark(); queued = false; });
+  }, { passive: true });
+  mark();
+})();
+</script>
+</body>
+</html>
