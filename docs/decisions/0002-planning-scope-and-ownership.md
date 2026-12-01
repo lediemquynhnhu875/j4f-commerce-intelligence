@@ -13,10 +13,10 @@ are absent from this checkout.
 
 ## Confirmed decisions
 
-- **Như** leads product scope, QA, reporting, genuine interviews/usability testing
-  and demo coordination.
-- **Nhung** owns data science/ML: EDA, taxonomy, peers, models, evaluation and
+- **Như** owns data science/ML: EDA, taxonomy, peers, models, evaluation and
   interpretation.
+- **Nhung** leads product scope, QA, reporting, genuine interviews/usability
+  testing and demo coordination.
 - **Mai** owns cleaning/data engineering, database, web authentication/APIs/imports,
   and FastAPI integration.
 - **Huy** owns frontend/UX and User/Admin screens.

@@ -23,10 +23,11 @@ documentation, record the change and its impact.
 
 ## 2. Task Ownership and Coordination
 
-- Current roster: Như owns product/QA/human evaluation/reports/demo; Nhung owns
-  data science/ML; Mai owns cleaning/data engineering/database/web backend and
-  FastAPI integration; Huy owns frontend/UX. Older swapped assignments are
-  superseded by `docs/decisions/0002-planning-scope-and-ownership.md`.
+- Current roster: Như owns data science/ML; Nhung owns product/QA/human
+  evaluation/reports/demo; Mai owns cleaning/data engineering/database/web
+  backend and FastAPI integration; Huy owns frontend/UX. Older swapped
+  assignments are superseded by
+  `docs/decisions/0002-planning-scope-and-ownership.md`.
 - Use `docs/PROJECT_BACKLOG.md` to select a feature. Proposed task owners in its
   plans are not confirmed work claims.
 - Each task has one owner at a time. Record its feature/task ID, owner, branch,

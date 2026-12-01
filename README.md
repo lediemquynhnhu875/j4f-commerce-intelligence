@@ -4,6 +4,12 @@
 
 <br><br>
 
+<a href="https://j4f-commerce-intelligence.vercel.app/"><img src="https://img.shields.io/badge/LIVE_DEMO-SELLENS_WEB_APP-4f46e5?style=for-the-badge&logo=vercel&logoColor=white&labelColor=1e1b4b" alt="Sellens Web App trên Vercel"></a>
+
+<p>🌐 <b>Ứng dụng trực tuyến:</b> <a href="https://j4f-commerce-intelligence.vercel.app/">https://j4f-commerce-intelligence.vercel.app/</a></p>
+
+<br>
+
 <img src="https://img.shields.io/badge/NEXT.JS-16-1e1b4b?style=for-the-badge&logo=nextdotjs&logoColor=white&labelColor=555" alt="Next.js 16">
 <img src="https://img.shields.io/badge/FRONTEND-REACT_19-d946ef?style=for-the-badge&logo=react&logoColor=white&labelColor=555" alt="React 19">
 <img src="https://img.shields.io/badge/BACKEND-TYPESCRIPT-8b5cf6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=555" alt="TypeScript backend">
@@ -24,8 +30,8 @@
 
 | Vai trò | Thành viên | Phụ trách |
 | --- | --- | --- |
-| **Product · QA · Demo** | Lê Diễm Quỳnh Như | Sản phẩm, kiểm thử, đánh giá thủ công, báo cáo và demo |
-| **Data Science · ML** | Nhung | Taxonomy, nhóm đối chiếu, mô hình mức bán tham chiếu, trạng thái |
+| **Product · QA · Demo** | Trần Thị Hoàng Nhung | Sản phẩm, kiểm thử, đánh giá thủ công, báo cáo và demo |
+| **Data Science · ML** | Lê Diễm Quỳnh Như | Taxonomy, nhóm đối chiếu, mô hình mức bán tham chiếu, trạng thái |
 | **Data · Backend** | Từ Lý Mai | Làm sạch dữ liệu, PostgreSQL/Neon, web API, tích hợp FastAPI |
 | **Frontend · UX** | Nguyễn Hữu Huy | Giao diện Next.js, trải nghiệm User và Admin |
 

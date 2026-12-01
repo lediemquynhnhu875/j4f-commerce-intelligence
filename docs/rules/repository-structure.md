@@ -12,7 +12,7 @@
 - The backend has a verified PostgreSQL REST runtime; the frontend uses a same-origin cookie proxy.
 - See [the current scope amendment](../decisions/0004-shared-catalog-backend.md).
 
-## `backend/` - Mai, with Nhung for model integration
+## `backend/` - Mai, with Như for model integration
 
 - `src/app/api/v1/`: thin Next.js HTTP route; delegates to server router/services.
 - `src/server/config.ts`, `db.ts`, `auth.ts`: configuration, pooled SQL and sessions.
@@ -40,7 +40,7 @@
 - `src/types/`: shared TypeScript types.
 - `tests/`: web UI and web API tests.
 
-## `ml/` - Nhung
+## `ml/` - Như
 
 - `notebooks/`: numbered exploration notebooks; no production logic.
 - `experiments/<workstream>/`: throwaway measurement scripts kept for
@@ -65,14 +65,14 @@
   bound; `serving_bundle.joblib` adds the corpus state and is what a service
   loads. Both must be distributed outside Git.
 
-## `data/` - Mai and Nhung
+## `data/` - Mai and Như
 
 - `raw/`: untouched source CSV files.
 - `interim/`: intermediate outputs used for debugging.
 - `processed/`: clean products and final product scores.
 - `samples/`: small anonymized fixtures that may be committed for tests and UI work.
 
-## `docs/` - Như
+## `docs/` - Nhung
 
 - Product requirements, architecture, data contracts, decisions, evaluation results, test cases, and demo material.
 - `guides/`: end-user guides (the Vietnamese User/Admin guide).
