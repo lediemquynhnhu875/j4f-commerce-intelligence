@@ -97,6 +97,131 @@ class ScoringTest(unittest.TestCase):
         video = next(item for item in evidence if item["metric"] == "has_video")
         self.assertIs(video["observed"], False)
 
+    def test_recommendations_are_ranked_by_evidence_tier_then_gap(self) -> None:
+        # Price is the only lever the what-if scenarios found the model responds
+        # to, so it leads; the two the scenarios measured as inert come last,
+        # whatever their gap. Within a tier, gap size decides: video 0.60 before
+        # rating 0.25, description 0.76 before images 0.50.
+        row = self.score(product={"rating_average": 3.0})
+        order = [item["rule_id"] for item in json.loads(row["recommendations"])]
+        self.assertEqual(order, [
+            "review_price_positioning",
+            "consider_product_video",
+            "review_quality_feedback",
+            "improve_product_description",
+            "add_product_images",
+        ])
+
+    def test_an_unsupported_rule_never_leads_however_wide_its_gap(self) -> None:
+        # No description at all is the widest gap the rules can report. It still
+        # must not outrank a lever the data supports.
+        row = self.score(product={"rating_average": 3.0, "description_length": 3})
+        order = [item["rule_id"] for item in json.loads(row["recommendations"])]
+        self.assertEqual(order[0], "review_price_positioning")
+        self.assertEqual(order[-2:], ["improve_product_description", "add_product_images"])
+
+    def test_unsupported_rules_say_so_in_validation_needed(self) -> None:
+        row = self.score(product={"rating_average": 3.0})
+        actions = {item["rule_id"]: item for item in json.loads(row["recommendations"])}
+        for rule_id in ("add_product_images", "improve_product_description"):
+            with self.subTest(rule=rule_id):
+                self.assertIn("ch\u01b0a cho th\u1ea5y m\u1ed1i li\u00ean h\u1ec7",
+                              actions[rule_id]["validation_needed"])
+        # A supported or unmeasured rule carries no such caveat.
+        self.assertNotIn("ch\u01b0a cho th\u1ea5y m\u1ed1i li\u00ean h\u1ec7",
+                         actions["review_price_positioning"]["validation_needed"])
+
+    def test_ranking_follows_the_gap_inside_a_tier(self) -> None:
+        # Close the description gap: images then leads its own tier.
+        row = self.score(product={"rating_average": 3.0, "description_length": 205})
+        order = [item["rule_id"] for item in json.loads(row["recommendations"])]
+        self.assertEqual(order[0], "review_price_positioning")
+        self.assertLess(order.index("consider_product_video"),
+                        order.index("add_product_images"))
+
+    def test_untapped_potential_ranks_its_own_finding_first(self) -> None:
+        row = self.score(product={"quantity_sold": 0, "rating_average": 3.0},
+                         prediction={"sale_probability": 0.95})
+        actions = json.loads(row["recommendations"])
+        self.assertEqual(actions[0]["rule_id"], "review_visibility_and_stock")
+        self.assertIn("95%", actions[0]["evidence"])
+        self.assertIn("95%", actions[0]["action"])
+
+    # improve_product_description is deliberately exempt: the snapshot's
+    # description field is a preview capped near 200 characters, so the only
+    # number available for it (a character shortfall against a peer median that
+    # is capped the same way) would be misleading advice, not evidence.
+    NUMBERLESS_ACTIONS = {"improve_product_description"}
+
+    def test_every_action_carries_a_number_from_this_product(self) -> None:
+        row = self.score(product={"rating_average": 3.0, "quantity_sold": 0},
+                         prediction={"sale_probability": 0.7})
+        actions = json.loads(row["recommendations"])
+        self.assertEqual(len(actions), 6)
+        for item in actions:
+            if item["rule_id"] in self.NUMBERLESS_ACTIONS:
+                continue
+            with self.subTest(rule=item["rule_id"]):
+                self.assertRegex(item["action"], r"\d",
+                                 "a generic action string carries no product evidence")
+
+    def test_description_action_quotes_no_character_target(self) -> None:
+        # A character target derived from a capped field is advice the data
+        # cannot support: reaching it would still leave a thin description.
+        row = self.score(product={"description_length": 50})
+        item = next(action for action in json.loads(row["recommendations"])
+                    if action["rule_id"] == "improve_product_description")
+        self.assertNotRegex(item["action"], r"\d")
+        self.assertIn("ch\u1ea5t li\u1ec7u", item["action"])
+        self.assertIn("ch\u01b0a \u0111o \u0111\u01b0\u1ee3c \u0111\u1ed9 d\u00e0i th\u1eadt", item["evidence"])
+        self.assertIn("Thu l\u1ea1i m\u00f4 t\u1ea3 \u0111\u1ea7y \u0111\u1ee7", item["validation_needed"])
+
+    def test_absent_description_is_named_as_absent(self) -> None:
+        # The source writes a bare ellipsis where a product has no description,
+        # so a length of 3 means "none", not "short".
+        row = self.score(product={"description_length": 3})
+        item = next(action for action in json.loads(row["recommendations"])
+                    if action["rule_id"] == "improve_product_description")
+        self.assertIn("ch\u01b0a c\u00f3 m\u00f4 t\u1ea3", item["evidence"])
+        self.assertIn("Vi\u1ebft m\u00f4 t\u1ea3", item["action"])
+
+    def test_description_rule_still_ranks_by_the_measured_gap(self) -> None:
+        # Dropping the number from the text must not drop it from the ranking:
+        # a product with no description still outranks one merely below it.
+        empty = self.score(product={"description_length": 3})
+        thin = self.score(product={"description_length": 120})
+        position = lambda row: [item["rule_id"] for item in
+                                json.loads(row["recommendations"])].index(
+                                    "improve_product_description")
+        self.assertLessEqual(position(empty), position(thin))
+
+    def test_action_fits_the_improvement_action_title_column(self) -> None:
+        # improvement_actions.title is varchar(255) and the backend schema caps
+        # action at 255 characters, so an over-long string fails the import.
+        row = self.score(
+            product={"rating_average": 1.2, "review_count": 123_456,
+                     "price": 999_999_999, "peer_median_price": 100_000_000,
+                     "image_count": 0, "peer_median_image_count": 987,
+                     "description_length": 0, "peer_median_description_length": 654_321,
+                     "quantity_sold": 0, "good_peer_video_known_count": 1_234},
+            prediction={"sale_probability": 0.999},
+        )
+        actions = json.loads(row["recommendations"])
+        self.assertEqual(len(actions), 6)
+        for item in actions:
+            with self.subTest(rule=item["rule_id"]):
+                self.assertLessEqual(len(item["action"]), 255)
+
+    def test_ranking_is_deterministic_for_equal_gaps(self) -> None:
+        # Image and video gaps are both 0.5 here; repeated scoring must not
+        # reorder them, because consumers read the list order as the ranking.
+        updates = {"image_count": 2, "peer_median_image_count": 4,
+                   "good_peer_video_share": 0.5}
+        first = [item["rule_id"] for item in json.loads(self.score(product=updates)["recommendations"])]
+        for _ in range(3):
+            repeat = [item["rule_id"] for item in json.loads(self.score(product=updates)["recommendations"])]
+            self.assertEqual(first, repeat)
+
     def test_no_fabricated_video_or_nonfinite_evidence(self) -> None:
         row = self.score(product={"has_video": None, "peer_median_price": np.inf})
         actions = json.loads(row["recommendations"])

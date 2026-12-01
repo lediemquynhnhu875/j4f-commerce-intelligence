@@ -207,7 +207,48 @@ Scoring emits `product_scores.summary.json` beside the CSV with all six status
 counts (including zero counts), reason/action counts, score timestamp and model
 versions. Recommendations are JSON arrays of objects containing `rule_id`, `evidence`,
 `hypothesis`, `action` and `validation_needed`; evidence arrays use finite numbers
-or JSON null. Missing model predictions do not silently become baseline estimates.
+or JSON null.
+
+**Recommendation order is meaningful (2026-11-18).** The array is sorted by
+**evidence tier first, then by the product's relative gap** to its peer
+reference on the attribute each rule inspects.
+
+Four tiers, set in `ml/src/scoring/status.py` from the what-if measurements in
+`docs/verification/ws3-ws4-findings.md`:
+
+| Tier | Rules | Why |
+| --- | --- | --- |
+| `precondition` | `review_visibility_and_stock` | An unfindable or out-of-stock listing makes every other lever moot |
+| `supported` | `review_price_positioning` | Price -> peer median raises the reference for 92.0% of products |
+| `unmeasured` | `consider_product_video`, `review_quality_feedback` | Model A has no lever for these, so no scenario can be run |
+| `unsupported` | `add_product_images`, `improve_product_description` | Measured as inert: images 50.6% up / 45.5% down, median +0.00 |
+
+An `unsupported` rule therefore never leads the list, whatever its gap, and its
+`validation_needed` carries a sentence saying this snapshot shows no link
+between that attribute and sales. The rules are **not** removed: the gap each
+reports is real, and absence of evidence is not evidence of absence. Measured
+over the snapshot, 0 of 27,153 recommendation lists violate the tier order, and
+price precedes images in all 6,249 products where both fire. That is a ranking by how far the product sits from
+its comparison group, **not** by predicted sales impact, which the snapshot
+cannot support. Consumers must preserve array order: `improvement_actions` rows
+are inserted in array order and read back with `ORDER BY id`, so the ranking
+survives the import. A consumer showing only the first few recommendations is
+showing the largest measured gaps.
+
+`action` carries this product's own figures (current value, peer reference and
+the difference between them), so it differs per product rather than repeating a
+fixed sentence per rule. **One documented exception:**
+`improve_product_description` quotes no character target, because the snapshot's
+`description` field is a preview capped near 200 characters (every value ends in
+an ellipsis), so both the product's length and the peer median are floored by
+the collection rather than by the listings. The gap still drives the rule's
+firing and its rank; only the figure is withheld from the text. A
+`description_length` at or below 5 means the source held no description at all
+and the wording says so. It remains capped at 255 characters to fit
+`improvement_actions.title`; the longest string measured over the 41,576-product
+snapshot is 174 characters. The object keys are unchanged, so the backend
+`suggestion` schema in `backend/src/server/ml-sample.ts`, which is `.strict()`,
+still accepts the payload without modification. Missing model predictions do not silently become baseline estimates.
 Baseline mode must be explicitly selected and uses `peer-baseline-v1`.
 Missing peer/model/observed-sales basis clears the primary reference and interval
 fields. Feedback-only insufficiency retains valid reference fields and may emit

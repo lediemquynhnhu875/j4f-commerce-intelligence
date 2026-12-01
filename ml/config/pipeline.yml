@@ -1,7 +1,7 @@
 random_state: 42
 peer_count: 25
 minimum_peer_count: 15
-minimum_mean_peer_similarity: 0.10
+minimum_mean_peer_similarity: 0.11
 taxonomy_review_size: 200
 taxonomy_min_coverage: 0.90
 taxonomy_min_accuracy: 0.85
@@ -17,3 +17,10 @@ price_gap_ratio: 0.15
 description_gap_ratio: 0.30
 video_peer_share_threshold: 0.40
 minimum_good_peer_video_count: 5
+taxonomy_classifier_enabled: true
+taxonomy_classifier_minimum_examples: 3
+taxonomy_classifier_minimum_margin: 0.0
+# Path to the independent holdout review file. Set this: products listed there
+# are excluded from classifier training, which is what keeps the holdout an
+# independent measure. Left empty, the run report says the holdout is unprotected.
+taxonomy_holdout_file: ""

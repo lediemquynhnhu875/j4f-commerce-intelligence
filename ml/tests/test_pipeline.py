@@ -91,6 +91,21 @@ class PipelineTest(unittest.TestCase):
         self.assertNotIn("favourite_count", clean.columns)
         self.assertTrue((clean["product_type"] != "unknown").all())
 
+        # The taxonomy classifier must actually engage in prepare, not be
+        # silently skipped for want of supervision.
+        summary = json.loads((self.processed_dir / "taxonomy_summary.json").read_text())
+        self.assertIn("text_classifier", summary)
+        classifier = summary["text_classifier"]
+        self.assertNotIn("skipped", classifier)
+        self.assertEqual(classifier["products"], 72)
+        self.assertEqual(classifier["left_unresolved"], 0)
+        self.assertGreater(classifier["manifest"]["training_rows"], 0)
+        self.assertEqual(classifier["manifest"]["reclassified_sources"],
+                         ["category_rule", "source_fallback"])
+        report = json.loads((self.processed_dir / "taxonomy_classifier.json").read_text())
+        self.assertEqual(report["products"], classifier["products"])
+        self.assertNotIn("_products", report)
+
         quality = json.loads((self.processed_dir / "data_quality_report.json").read_text())
         self.assertEqual(quality["exact_duplicates_removed"], 1)
         self.assertEqual(quality["duplicated_product_id_count"], 2)

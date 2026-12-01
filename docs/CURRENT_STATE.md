@@ -2,6 +2,20 @@
 
 Updated: 2026-11-30 (Asia/Saigon).
 
+## Merge of main into feature/ml-taxonomy-and-intervals - 2026-12-02
+
+Claude-assisted, requested by the branch contributor. Merged `origin/main`
+(through PR #27) into the 13 unpushed ML commits on this branch. Conflicts:
+`ml/src/models/reference.py` keeps the branch's public `prepare_features` and
+the returned `lower_bound`, adopts main's `sample_weight` support, and aliases
+`_prepare_features` for main's `ml/src/retrain/` and `ml/src/serving/inference.py`;
+`docs/rules/repository-structure.md` and this file keep both sides' content.
+Verification: `python -m unittest discover -s ml/tests -v` ran 191 tests, OK,
+2 skipped (`test_live_serving` needs `ml/requirements-serve.txt`). Not run:
+FastAPI HTTP serving, backend and frontend checks. Open item: the FastAPI app
+does not yet use the frozen serving bundle from `ml/src/serving/scorer.py`.
+Not pushed.
+
 ## OTP email delivery on Render Free
 
 Added Gmail API and Brevo HTTPS delivery for registration and password reset
@@ -568,18 +582,18 @@ Python model serving remains pending; no ML/service code was moved or changed.
 
 ## Observed State
 
-| Area                 | Current state and evidence                                                                                                                                                                                                                                                                                                                         |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Spec Kit             | Codex/Claude/Copilot integrations; constitution v1.0.0 and eight feature drafts                                                                                                                                                                                                                                                                    |
-| Backlog              | 110 tasks: 3 checked, 107 unchecked; a mock does not complete real feature acceptance                                                                                                                                                                                                                                                              |
-| Frontend             | Connected User/Admin pages now follow preview presentation with API data; isolated fixtures under /preview/\*; see latest scoped verification below                                                                                                                                                                                                |
-| User UI              | Overview, catalog, frozen evidence and work list/Kanban use live records and preview layouts; counts adapt to the catalog                                                                                                                                                                                                                          |
-| Admin UI             | Live overview, saved-result monitor and read-only configuration follow preview layouts; store empty state is honest; account/category/product management preserved                                                                                                                                                                                 |
-| Authentication       | Main login uses backend accounts and HttpOnly session proxy; isolated preview login still uses public mock roles                                                                                                                                                                                                                                   |
-| Backend/Neon         | Real PostgreSQL REST API, scrypt/Bearer sessions, active/admin checks, pagination, immutable analyses and atomic action audit; see backend verification                                                                                                                                                                                            |
-| Model serving        | Live inference unimplemented; PostgreSQL contains imported ML snapshot results alongside synthetic development seeds; viewing saved results requires no model call                                                                                                                                                                                 |
-| ML/data              | Prior pipeline results and updated taxonomy/peer code handed off from the AISC 2026 checkout; metrics in `ml/reports/metrics/`. Four synthetic pipeline tests passed in a Python 3.13 virtual environment on 2026-10-11. Independent taxonomy accuracy is 58%, below the 85% gate; full snapshot/model compatibility and serving remain unverified |
-| Human review/release | No human acceptance, independent model review or production readiness claim                                                                                                                                                                                                                                                                        |
+| Area | Current state and evidence |
+| --- | --- |
+| Spec Kit | Codex/Claude/Copilot integrations; constitution v1.0.0 and eight feature drafts |
+| Backlog | 110 tasks: 3 checked, 107 unchecked; a mock does not complete real feature acceptance |
+| Frontend | Connected User/Admin pages now follow preview presentation with API data; isolated fixtures under /preview/*; see latest scoped verification below |
+| User UI | Overview, catalog, frozen evidence and work list/Kanban use live records and preview layouts; counts adapt to the catalog |
+| Admin UI | Live overview, saved-result monitor and read-only configuration follow preview layouts; store empty state is honest; account/category/product management preserved |
+| Authentication | Main login uses backend accounts and HttpOnly session proxy; isolated preview login still uses public mock roles |
+| Backend/Neon | Real PostgreSQL REST API, scrypt/Bearer sessions, active/admin checks, pagination, immutable analyses and atomic action audit; see backend verification |
+| Model serving | Experimental FastAPI inference in `ml/src/serving/app.py` (from main); `ml/src/serving/bundle.py`/`scorer.py` load a frozen model version and score one unseen product, verified against the batch pipeline on 150 snapshot products, but are not yet wired into the FastAPI app. PostgreSQL still contains imported snapshot results, and viewing saved results requires no model call |
+| ML/data | Full pipeline run on the six-file snapshot (41,576 clean products) on 2026-11-19: taxonomy 87.9% on the 199-row reviewed sample, passing the 85% gate; Model A ROC-AUC 0.698; lower-bound coverage 0.901 against a 0.90 target. 162 ML tests pass. A serving bundle loads and scores one unseen product. Accuracy on products collected later is not established and cannot be, from one snapshot |
+| Human review/release | No human acceptance, independent model review or production readiness claim |
 
 Detailed frontend evidence: [UI verification](verification/sellens-ui-preview.md).
 Historical planning evidence: [planning audit](verification/planning-audit.md).
@@ -649,6 +663,245 @@ session started clean, fetched remote refs and branched from `origin/main`.
 | F002/T002; F005/T001–T002; F007/T001                                                           | Requesting contributor, Codex-assisted | set_up                   | Partial, unchecked                                                  | Visual implementation exists; loading/error states, wireframe artifacts and contract reviews remain                                          |
 
 ## Latest Handoff
+
+### Serving Layer - A Frozen Model Version Can Score One Unseen Product - 2026-11-19
+
+Owner: ML workstream, Claude-assisted. Branch `feature/ml-taxonomy-and-intervals`.
+Not pushed. **No database write, by team decision.** 162 ML tests pass
+(`python -m unittest discover -s ml/tests`, 44 of them new).
+
+Scope, chosen by the requesting contributor: the ML side only. The FastAPI
+service and the web button are not built; they belong to Mai and Huy per
+`docs/rules/repository-structure.md`, and what remains for them is HTTP, not
+modelling.
+
+**What was missing.** `train` saved the fitted estimators and nothing else. A
+loaded estimator cannot answer the product's question, because three of the four
+things needed are properties of the corpus rather than of the product being
+asked about: the calibrated conformal bound (so a reference figure can be
+crossed), the per-product-type retrieval index (the comparison *is* the peer
+group), and the taxonomy classifier (an unseen product has no product type, and
+so no peer group). None of the three was persisted.
+
+| Added | What it does |
+| --- | --- |
+| `ml/src/serving/bundle.py` | Freezes the four pieces under one `model_version`; save/load with a version check and a readable `serving_bundle.json` manifest |
+| `ml/src/serving/scorer.py` | `ProductScorer.score(product)` -> status, reference interval, peer evidence, ranked recommendations. Derives `discount_rate`, `name_length` and `description_length` exactly as `ml/src/data/clean.py` does, so the model sees the scale it was trained on |
+| `ml/src/cli.py` | `build-serving-bundle` and `score-product`; `run-all` now builds the bundle as its last step |
+| `ml/src/models/reference.py` | The calibrated `MondrianLowerBound` now travels in the saved bundle |
+| `ml/src/peers/build.py` | Peer index construction extracted into `fit_type_index` and `select_peers`, so serving retrieves peers through the pipeline's own code instead of a second implementation that could drift |
+
+**Nothing is fitted at request time, by design.** Two identical requests must
+give identical answers; and a later collection of this marketplace is the
+surviving subset of the catalogue, not a refresh of it, so retraining stays a
+reviewed decision. See `docs/decisions/0005-model-automation.md`.
+
+**Verification on the real snapshot.** A full pipeline run on the six-file
+snapshot (41,576 clean products), then `ml/experiments/serving/verify_serving.py`
+over 150 randomly sampled products, `model_version j4f-20261118T184812Z`:
+
+| Question | Result |
+| --- | --- |
+| Same retrieved peer group as the batch pipeline | 149 / 150 (99.3%) |
+| Same status, given the pipeline's stored prediction | 150 / 150 |
+| Same status reason | 150 / 150 |
+| Identical recommendation list | 150 / 150 |
+| Peer medians (price, sales, images, description length) | exact for every product |
+
+Two inputs differ by construction and are reported rather than hidden: the
+final estimators against the pipeline's out-of-fold figures (median gap 0.376
+units, and the final models predict *higher* for only 43.3% of products, so this
+is not a uniform optimism), and `baseline_sold_rate`, which the pipeline
+computes leave-one-out because the product is a member of its own baseline group
+while a served product is not (median 0.0038).
+
+An end-to-end check on a product that is not in the snapshot at all: the
+classifier resolved its type to `balo`, 25 real peers were retrieved at 0.206
+mean similarity, status `performing_well` with interval [0.81, 18.54] against 3
+observed sales, and three recommendations in evidence-tier order - the unmeasured
+video lever first, the two unsupported levers last.
+
+**Taxonomy accuracy, measured on this run.** The `peers` gate reads
+`taxonomy_review_sample.csv`; against the human-reviewed copy in the AISC
+checkout it is **87.9%**, which passes the 85% gate. Per source: 100% for
+`name_priority_rule` (69 rows), 96.8% for `name_rule` (62 rows), **67.6%** for
+`text_classifier` (68 rows) - the expected shape, since the classifier only
+replaces labels where the rules were weakest. The stale 58% claim in
+`ml/README.md` has been corrected.
+
+One of the 200 reviewed rows (`32183606`) is marked incorrect with no corrected
+label. It was **excluded**, not filled in: `AGENTS.md` §3 forbids this pipeline
+completing human review labels. That row is open work for review.
+
+**Two taxonomy artifacts are not the same thing, and earlier figures mixed
+them.** `taxonomy_v2_run/clean_products.csv` in the AISC checkout and a run of
+`ml/config/taxonomy.yml` in this repository produce different source mixes. The
+external file has `name_gender_rule`, `name_context_rule` and `description_rule`
+rows; a repo-config run has none of them, and reclassifies 20,452 products
+(49.2%) rather than 5,472. The previously reported holdout figures were measured
+on the external file and do not describe a repo-config run. The 87.9% above
+does.
+
+A measured claim that held: `build-serving-bundle` refits the taxonomy
+classifier from `clean_products.csv` rather than loading a saved object, because
+`apply` never rewrites the name-rule rows the classifier trains on. On the real
+run the refit reproduced `prepare`'s fit exactly - 20,972 training rows and 54
+labels in both - and a test asserts the equality.
+
+Open items from this round:
+
+| Item | Owner |
+| --- | --- |
+| FastAPI service importing `ml/src/serving/`, plus the data contract addition for its response fields | Mai |
+| The web button that calls it | Huy |
+| Review row `32183606` has no corrected label | Review (Như) |
+| `taxonomy_holdout_file` is empty in the committed config; unset, holdout products train the classifier and the run report says so in words | Whoever runs the pipeline |
+| Model binaries are gitignored and must be distributed outside Git | Team |
+| Branch still unpushed | ML workstream |
+
+### WS3/WS4 Round 2 - Everything Wired Into The Pipeline - 2026-11-18
+
+Owner: ML workstream, Claude-assisted. Branch `feature/ml-taxonomy-and-intervals`.
+Not pushed. **No database write, by team decision.** 118 ML tests pass.
+
+Four team decisions were taken and implemented:
+
+| Decision | Implemented as |
+| --- | --- |
+| Raise the peer threshold | `minimum_mean_peer_similarity` 0.10 -> **0.11**: 85.6% peer relevance, meeting the >=85% target, at a cost of 1,758 products losing their comparison group |
+| Keep the image rule but downrank it | Recommendations now sort by **evidence tier** then gap. `add_product_images` and `improve_product_description` sit last and say in `validation_needed` that this snapshot shows no link to sales |
+| Taxonomy by TF-IDF, no new dependency | `ml/src/taxonomy/classifier.py`, wired into `prepare` |
+| Do not touch the database | Nothing was imported; re-scoring stays a later, reviewed step |
+
+Also wired, having previously existed only as tested modules nothing called:
+
+- **The Mondrian interval is now in training.** Measured on the production path
+  over 41,575 products: lower-bound coverage **90.32%** overall and 90.57% on
+  the evaluation half; mean absolute deviation across probability deciles
+  **9.77 pp -> 1.45 pp**; usable lower bounds **15.1% -> 23.0%**; radius 0.548 to
+  2.286 by stratum instead of 2.114 everywhere; 0 of 10 strata needed the
+  fallback. Model A ROC-AUC unchanged at 0.7012, as expected.
+
+**A correction to the previous entry.** The taxonomy gain reported as
+50.3% -> 71.7% was measured against a stale baseline: the experiment read
+`taxonomy_source` from a private predictions file holding an older run. Against
+the current v2 rules the honest figure is **63.0% -> 69.0%**, because v2 had
+already cut `source_fallback` from a third of the holdout to a ninth.
+`source_fallback` itself still goes 3.0% -> 54.5%.
+
+**New finding:** `name_gender_rule` is now the largest weak source - 79 holdout
+rows at 57.0% - and is deliberately left untouched, because re-routing sources
+by their accuracy on this same holdout is the tuning `AGENTS.md` §3 forbids.
+For WS3.3's fresh holdout and a labelling guide.
+
+**Model automation researched:** `docs/decisions/0005-model-automation.md`
+(proposed). Conclusion: automate **checking, not scheduling**. Scheduled
+retraining is worthless here (static snapshot) and retraining on each new
+collection is harmful (37.3% of products are delisted and 0% of those ever sold,
+so each collection is a different population). The value is a `check` command
+with per-subgroup gates and a metric regression gate, because all four defects
+found this week hid behind passing averages.
+
+Next: push and open a PR. Open decisions unchanged - Như on the empty-status
+presentation, Huy on the work-queue sort, Mai on CI and the input manifest,
+the team on the `check` thresholds and a fresh single-point-in-time collection.
+
+### WS3/WS4 - Interval Fix, Taxonomy Classifier and Ranked Recommendations - 2026-11-18
+
+Owner: requesting contributor (ML workstreams), Claude-assisted.
+Branch: `feature/ml-taxonomy-and-intervals`. Not pushed, not reviewed, not merged.
+Full measurements: [WS3/WS4 findings](verification/ws3-ws4-findings.md).
+
+Changed files:
+- `ml/src/scoring/intervals.py` (new), `ml/tests/test_intervals.py` (new, 12 tests)
+- `ml/src/scoring/whatif.py` (new), `ml/tests/test_whatif.py` (new, 19 tests)
+- `ml/src/scoring/status.py` - `_recommendations` now ranks and carries numbers
+- `ml/src/models/reference.py` - `prepare_features` made public; missing
+  categorical column no longer raises instead of using its documented default
+- `ml/tests/test_scoring.py` - six tests added, none altered
+- `ml/experiments/ws3_ws4/` (new, 14 scripts + README)
+- `docs/rules/data-contracts.md`, `docs/rules/repository-structure.md`
+
+Results:
+- **Reference interval.** The published run used one conformal radius for all
+  41,575 products, which drove the lower bound to zero for 84.9% of them, so the
+  system could not raise an underperformance flag for six products in seven. A
+  one-sided Mondrian bound over predicted-probability deciles cuts mean absolute
+  deviation from the 90% coverage target from 9.77 to 1.58 pp and raises usable
+  lower bounds from 15.1% to 23.3%.
+- **Two empty statuses are correct, not mis-tuned.** Spearman(review_count,
+  quantity_sold) = 0.815 and only 6.41% of products have >=10 reviews, so "sold
+  unusually little" and "has ten reviews" are near-exclusive by construction.
+  Lowering the threshold yields 0/0/1/1/34 products. Recommendation: keep the
+  thresholds, change the presentation. **Needs a product decision from Như; not
+  implemented.**
+- **Taxonomy.** Rule baseline is 50.3% on the 300-row holdout, with
+  `source_fallback` (one third of it) essentially random at 2.0%. Keeping rules
+  where strong and soft-voting a TF-IDF classifier with multilingual-e5
+  embeddings where weak reaches 74.7%, `source_fallback` 66.0%. The >=80% target
+  is met only behind a 0.60 confidence gate, which leaves 24.3% of products
+  unresolved. **Not adopted:** needs the embedding dependencies declared and a
+  deployment decision from Mai.
+- **The description field cannot be repaired by refetching (2026-11-18).** The
+  snapshot's `description` is a preview: all 41,603 raw values end in an
+  ellipsis, 70.8% are pinned at the 196-203 character ceiling and 906 are the
+  bare ellipsis. `ml/src/data/fetch_descriptions.py` refetches the real field
+  and confirms it: on 150 random products the median goes from 194 to **926**
+  characters, 100% longer. But only 62.7% can be recovered, and of the 37.3%
+  delisted, **0% had any sales** against a 48.2% corpus base rate - Tiki delists
+  products that do not sell. So "a refetched description exists" is nearly the
+  same variable as "this product sold", and feeding the refetched length to
+  Model A would leak the target. **This corrects the earlier entry that listed
+  re-collection as the fix for the model feature.** Dropping the feature was
+  measured rather than assumed and is also wrong: refitting Model A without it
+  costs 0.023 ROC-AUC and 0.057 Spearman, so it stays as shipped, understood as
+  a "has a real description" indicator rather than a length. The recommendation
+  wording was fixed instead. A fresh single-point-in-time collection is the only
+  real repair.
+- **What-if scenarios, and two findings against our own rules.** The new module
+  re-predicts the reference with actionable features changed, refusing
+  non-actionable levers, flagging extrapolation and recomputing linked features.
+  Run over the snapshot it shows that moving `image_count` to the peer median is
+  a coin flip in the model (50.6% up, 45.5% down, median change +0.00) although
+  that rule fires for 16,234 products, while lowering price to the peer median
+  raises the reference for 92.0% of products. Separately, `description_length`
+  is capped at 203 characters **in the raw source CSVs**, so the description
+  rule and the model feature both rest on truncated text. **Both need a decision
+  from Nhung and Mai**; nothing was disabled.
+- **Recommendations are ranked and specific.** Measured over the 41,576-product
+  snapshot by running the previous and current generators on identical input:
+  distinct `action` strings 5 -> 11,091; the most-repeated string 16,234 -> 1,298
+  products; 4,148 of 27,153 products get a different recommendation order. The
+  object keys, rule set and recommendation count (39,362) are unchanged.
+
+Verification:
+- `python -m unittest discover -s ml/tests` - 73 tests, OK.
+- `npx tsx --test backend/tests/ml-sample.test.ts` - 3 tests, pass.
+- All 39,362 generated suggestions validated against the real
+  `sourceProductSchema`: 0 rejected; longest `action` 174 of 255 characters. A
+  canary confirmed the harness rejects an invalid rule and that the `.strict()`
+  schema rejects an added key - which is why ranking is carried by array order
+  rather than a new `priority` field.
+- `ml/experiments/ws3_ws4/tax_baseline.py` re-run from its new path reproduces
+  its documented per-source figures.
+
+Unverified / not done:
+- No model retrained, no database row written, no artifact overwritten. Adopting
+  the interval fix or the classifier requires a pipeline re-score and re-import.
+- The frontend work queue (`frontend/src/features/connected/actions.tsx:141`)
+  sorts by `updated_at` then by id descending, so the new ranking is not visible
+  there; the per-product analysis view does honour it. **For Huy to decide**, as
+  a recency sort is defensible for a queue.
+- Every taxonomy design choice was compared on the same 300-row holdout, so
+  74.7% and 80.2% are optimistic. WS3.3's fresh holdout needs two people
+  labelling 300 products.
+
+Next: push the branch and open a PR; Mai to review the data-contract ordering
+guarantee and the embedding dependency question; Nhung to decide on the
+unsupported image recommendation and on `description_length`'s place in Model A;
+Như to decide the empty-status presentation; Huy to decide the work-queue sort.
+A fresh single-point-in-time collection is the only repair for the description
+feature and is a team decision, not a task on this branch.
 
 ### One User / One Store Ownership - 2026-11-12
 

@@ -4,7 +4,11 @@
 
 - Next.js serves the connected frontend and isolated previews in `frontend/` and web API in `backend/`.
 - The web backend owns application logic, PostgreSQL access on Neon, and user actions.
-- Python/FastAPI serves experimental inference from `ml/src/serving/` and reuses the trained Model A and offline scoring rules.
+- Python/FastAPI serves experimental inference from `ml/src/serving/app.py` and
+  `inference.py`, reusing the trained Model A and offline scoring rules.
+  `ml/src/serving/bundle.py` and `scorer.py` add frozen-bundle loading and
+  single-product scoring against the frozen corpus; wiring them into the
+  FastAPI app is still pending.
 - The backend has a verified PostgreSQL REST runtime; the frontend uses a same-origin cookie proxy.
 - See [the current scope amendment](../decisions/0004-shared-catalog-backend.md).
 
@@ -39,15 +43,27 @@
 ## `ml/` - Nhung
 
 - `notebooks/`: numbered exploration notebooks; no production logic.
+- `experiments/<workstream>/`: throwaway measurement scripts kept for
+  reproducibility of documented findings; no production logic, not imported
+  by `src/`. Each directory carries a README stating its inputs and what each
+  script measured.
 - `src/data/`: merge, validation, and cleaning steps.
 - `src/taxonomy/`: product-type assignment.
 - `src/peers/`: comparable-product retrieval.
 - `src/models/`: baselines, training, prediction, and evaluation.
 - `src/scoring/`: status assignment, evidence, and recommendation rules.
+- `src/serving/`: `app.py` and `inference.py` are the experimental FastAPI
+  inference service. `bundle.py` and `scorer.py` freeze a trained model version
+  together with the corpus state it needs - retrieval index, baselines,
+  taxonomy classifier, conformal bound - and score one product against it,
+  fitting nothing at request time; the service does not use them yet.
 - `src/retrain/`: scheduled retraining job (training set A', gates, candidate packing) and the
   GitHub Actions workflow template for the private model-asset repository.
 - `tests/`: deterministic tests for transformations and scoring.
-- `artifacts/`: generated models and vectorizers; not committed.
+- `artifacts/`: generated models, vectorizers and the serving bundle; not
+  committed. `reference_models.joblib` holds the estimators and the calibrated
+  bound; `serving_bundle.joblib` adds the corpus state and is what a service
+  loads. Both must be distributed outside Git.
 
 ## `data/` - Mai and Nhung
 
