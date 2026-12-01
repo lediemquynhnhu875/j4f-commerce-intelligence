@@ -128,6 +128,17 @@ const paths: Record<string, ReactNode> = {
       <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" />
     </>
   ),
+  edit: (
+    <>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5" />
+    </>
+  ),
 };
 export function Icon({
   name,
@@ -243,13 +254,13 @@ export function Empty({
   description = "Thử thay đổi từ khóa hoặc đặt lại bộ lọc.",
 }: {
   title?: string;
-  description?: string;
+  description?: string | null;
 }) {
   return (
     <div className="empty">
       <Icon name="search" size={34} />
       <h3>{title}</h3>
-      <p>{description}</p>
+      {description && <p>{description}</p>}
     </div>
   );
 }
@@ -263,42 +274,43 @@ export function Modal({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const backdropPress = useRef(false);
   useEffect(() => {
     const dialog = ref.current;
-    dialog?.showModal();
+    if (dialog && !dialog.open) dialog.showModal();
     return () => {
-      dialog?.close();
+      if (dialog?.open) dialog.close();
     };
   }, []);
   return (
     <dialog
       ref={ref}
       className="modal"
-      onCancel={onClose}
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onPointerDown={(e) => {
+        backdropPress.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (backdropPress.current && e.target === e.currentTarget) onClose();
+        backdropPress.current = false;
       }}
     >
       <div className="modal-head">
         <h2>{title}</h2>
-        <button className="icon-button" aria-label="Đóng" onClick={onClose}>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Đóng"
+          onClick={onClose}
+        >
           <Icon name="close" />
         </button>
       </div>
       {children}
     </dialog>
   );
-}
-export function downloadFixture(name: string, data: unknown) {
-  const url = URL.createObjectURL(
-    new Blob(
-      [JSON.stringify({ source: "synthetic UI preview", data }, null, 2)],
-      { type: "application/json" },
-    ),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${name}-demo.json`;
-  a.click();
-  URL.revokeObjectURL(url);
 }

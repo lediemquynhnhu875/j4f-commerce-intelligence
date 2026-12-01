@@ -1,28 +1,35 @@
 "use client";
-import { DEMO_ACCOUNTS, rolePages, type Role } from "@/lib/preview-fixtures";
-import { Badge, Icon } from "../ui";
+import type { Role, WorkspacePage } from "@/lib/workspace-pages";
+import type { Account } from "@/types/api";
+import { NotificationCenter } from "../notification-center";
+import { Icon } from "../ui";
 
 export function Header({
   role,
   page,
   onOpenMenu,
-  onOpenNotifications,
-  live = false,
-  profile,
-  pages = rolePages[role],
+  account,
+  pages,
+  storeName,
+  suggestionCount = 0,
 }: {
   role: Role;
   page: string;
   onOpenMenu: () => void;
-  onOpenNotifications: () => void;
-  live?: boolean;
-  profile?: { name: string; initials: string };
-  pages?: { slug: string; label: string; icon: string }[];
+  account: Account;
+  pages: WorkspacePage[];
+  storeName?: string;
+  suggestionCount?: number;
 }) {
-  const account = profile ?? DEMO_ACCOUNTS.find((a) => a.role === role)!;
+  const initials = account.full_name
+    .split(" ")
+    .slice(-2)
+    .map((part) => part[0])
+    .join("");
   return (
     <header className="topbar">
       <button
+        type="button"
         className="menu-button icon-button"
         aria-label="Mở menu"
         onClick={onOpenMenu}
@@ -35,15 +42,14 @@ export function Header({
             <Icon name="store" size={16} />
             <span>
               Cửa hàng:
-              <strong>{live ? " J4F Shop" : "Test Store"}</strong>
+              <strong> {storeName ?? "Đang tải cửa hàng…"}</strong>
             </span>
           </span>
         ) : (
           <div>
             <strong>Quản trị hệ thống Sellens</strong>
             <small>
-              <i className="dot" />{" "}
-              {live ? "Dữ liệu đã kết nối" : "Bản xem trước giao diện"}
+              <i className="dot" /> Dữ liệu đã kết nối
             </small>
           </div>
         )}
@@ -53,29 +59,17 @@ export function Header({
         </span>
       </div>
       <div className="topbar-right">
-        <Badge tone={live ? "green" : "purple"}>
-          {live ? "CONNECTED" : "MOCK DATA"}
-        </Badge>
-        <button
-          className="icon-button notification-button"
-          aria-label={live ? "Thông báo" : "Thông báo demo"}
-          onClick={onOpenNotifications}
-        >
-          <Icon name="bell" />
-          <i />
-        </button>
+        <NotificationCenter
+          key={account.id}
+          account={account}
+          suggestionCount={suggestionCount}
+        />
         <div className="profile">
           <div>
-            <strong>{account.name}</strong>
-            <small>
-              {role === "admin"
-                ? "Quản trị viên"
-                : live
-                  ? "Người dùng"
-                  : "Chủ cửa hàng"}
-            </small>
+            <strong>{account.full_name}</strong>
+            <small>{role === "admin" ? "Quản trị viên" : "Chủ cửa hàng"}</small>
           </div>
-          <span className="avatar">{account.initials}</span>
+          <span className="avatar">{initials}</span>
         </div>
       </div>
     </header>

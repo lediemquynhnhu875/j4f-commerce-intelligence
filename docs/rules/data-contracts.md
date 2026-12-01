@@ -143,26 +143,26 @@ Path: `data/processed/clean_products.csv`
 
 Required fields:
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `product_id` | string | Stable product identifier |
-| `product_name` | string | Normalized display name |
-| `seller_id` | string | Seller identifier used for grouped model splits |
-| `brand` | string | Normalized brand |
-| `category_raw` | string | Original category value |
-| `product_type` | string | Normalized taxonomy label |
-| `price` | number | Current product price |
-| `original_price` | number/null | Price before discount, when available |
-| `discount_rate` | number/null | Normalized discount rate |
-| `rating_average` | number/null | Snapshot average rating |
-| `review_count` | integer | Snapshot review count |
-| `quantity_sold` | integer | Observed sales in the source snapshot |
-| `has_video` | boolean/null | Whether a product video is present |
-| `image_count` | integer/null | Number of product images |
-| `description_length` | integer/null | Normalized description length |
-| `data_quality_issue` | string | `none` or an auditable data issue |
-| `valid_for_model` | boolean | Whether essential fields are valid for peer/model logic |
-| `taxonomy_version` | string, v2 outputs | Version of the taxonomy used to assign product type |
+| Field                | Type               | Meaning                                                 |
+| -------------------- | ------------------ | ------------------------------------------------------- |
+| `product_id`         | string             | Stable product identifier                               |
+| `product_name`       | string             | Normalized display name                                 |
+| `seller_id`          | string             | Seller identifier used for grouped model splits         |
+| `brand`              | string             | Normalized brand                                        |
+| `category_raw`       | string             | Original category value                                 |
+| `product_type`       | string             | Normalized taxonomy label                               |
+| `price`              | number             | Current product price                                   |
+| `original_price`     | number/null        | Price before discount, when available                   |
+| `discount_rate`      | number/null        | Normalized discount rate                                |
+| `rating_average`     | number/null        | Snapshot average rating                                 |
+| `review_count`       | integer            | Snapshot review count                                   |
+| `quantity_sold`      | integer            | Observed sales in the source snapshot                   |
+| `has_video`          | boolean/null       | Whether a product video is present                      |
+| `image_count`        | integer/null       | Number of product images                                |
+| `description_length` | integer/null       | Normalized description length                           |
+| `data_quality_issue` | string             | `none` or an auditable data issue                       |
+| `valid_for_model`    | boolean            | Whether essential fields are valid for peer/model logic |
+| `taxonomy_version`   | string, v2 outputs | Version of the taxonomy used to assign product type     |
 
 Taxonomy v2 (`v2-unisex-description`) adds eight labels: `sandal unisex`,
 `sandal khác`, `giày lười unisex`, `giày lười khác`, `boots unisex`, `boots khác`,
@@ -180,28 +180,28 @@ Path: `data/processed/product_scores.csv`
 
 Required fields:
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `product_id` | string | Joins to the clean product table |
-| `peer_count` | integer | Number of valid comparable products |
-| `peer_ids` | JSON string | Ordered comparable-product identifiers |
-| `peer_quality_reason` | string | Empty when valid; otherwise explains insufficient peer evidence |
-| `observed_sales` | integer | Observed quantity sold |
-| `reference_sales` | number/null | Expected sales under the reference model |
-| `prediction_lower` | number/null | Lower reference interval bound |
-| `prediction_upper` | number/null | Upper reference interval bound |
-| `opportunity_score` | number/null | Priority score; larger means higher priority |
-| `status` | enum | One of the approved product statuses |
-| `evidence` | JSON string | Facts used to explain the status |
-| `recommendations` | JSON string | Suggested actions linked to evidence |
-| `model_version` | string | Reproducible scoring version |
-| `scoring_rules_version` | string | Status/action rule version, separate from model training |
-| `scored_at` | ISO 8601 string | Scoring timestamp |
-| `status_reason` | string | Stable reason code for the selected status |
-| `status_label_vi` | string | Vietnamese display label for the stable status |
-| `status_explanation_vi` | string | Human-readable explanation of the observed/reference comparison |
-| `analysis_is_hypothesis` | boolean | Always true for this snapshot-based rule engine |
-| `analysis_limitations_vi` | string | Snapshot, taxonomy/peer and non-causal interpretation limitations |
+| Field                     | Type            | Meaning                                                           |
+| ------------------------- | --------------- | ----------------------------------------------------------------- |
+| `product_id`              | string          | Joins to the clean product table                                  |
+| `peer_count`              | integer         | Number of valid comparable products                               |
+| `peer_ids`                | JSON string     | Ordered comparable-product identifiers                            |
+| `peer_quality_reason`     | string          | Empty when valid; otherwise explains insufficient peer evidence   |
+| `observed_sales`          | integer         | Observed quantity sold                                            |
+| `reference_sales`         | number/null     | Expected sales under the reference model                          |
+| `prediction_lower`        | number/null     | Lower reference interval bound                                    |
+| `prediction_upper`        | number/null     | Upper reference interval bound                                    |
+| `opportunity_score`       | number/null     | Priority score; larger means higher priority                      |
+| `status`                  | enum            | One of the approved product statuses                              |
+| `evidence`                | JSON string     | Facts used to explain the status                                  |
+| `recommendations`         | JSON string     | Suggested actions linked to evidence                              |
+| `model_version`           | string          | Reproducible scoring version                                      |
+| `scoring_rules_version`   | string          | Status/action rule version, separate from model training          |
+| `scored_at`               | ISO 8601 string | Scoring timestamp                                                 |
+| `status_reason`           | string          | Stable reason code for the selected status                        |
+| `status_label_vi`         | string          | Vietnamese display label for the stable status                    |
+| `status_explanation_vi`   | string          | Human-readable explanation of the observed/reference comparison   |
+| `analysis_is_hypothesis`  | boolean         | Always true for this snapshot-based rule engine                   |
+| `analysis_limitations_vi` | string          | Snapshot, taxonomy/peer and non-causal interpretation limitations |
 
 Scoring emits `product_scores.summary.json` beside the CSV with all six status
 counts (including zero counts), reason/action counts, score timestamp and model
@@ -333,3 +333,309 @@ Authoritative feature details:
 [presentation](../../specs/005-user-dashboard/contracts/interfaces.md),
 [actions](../../specs/006-improvement-workflow/contracts/interfaces.md), and
 [Admin](../../specs/007-system-admin/contracts/interfaces.md).
+
+## Live Model A pilot
+
+`POST /api/v1/products/:id/analyses` requires the active owning User and an
+`Idempotency-Key` of 1–200 printable non-space ASCII characters. The application
+constructs the request from the saved product. Responses are 201 for a new
+successful run and 200 when replaying the same key and snapshot, with
+`{data:{id,status,reused}}`. Snapshot changes cause 409. Failed calls return
+controlled 4xx/5xx responses without a saved result. Any existing product
+analysis remains available. Import preview and commit do not invoke ML.
+The backend bounds the ML call at 90 seconds. Upstream 401 maps to HTTP 502
+with `ML_AUTH_FAILED`, upstream 403 maps to HTTP 503 with `ML_UNAVAILABLE`,
+and an expired inference wait maps to HTTP 504 with `ML_TIMEOUT`. The frontend
+proxy bounds the analysis call at 165 seconds.
+
+Backend sends a separate, bearer-authenticated `POST /v1/infer` request with
+`schema_version: "sellens-inference-v1"`. Allowed product fields are name,
+up to 10,000 description characters, category name, source product ID,
+price, original price, quantity sold, rating, review count, image count and
+video presence. Sales and feedback are observations for scoring rules, excluded
+from Model A features. The pilot supports VND and uses a fixed corpus; other
+stores' private application data stays in Neon. IDs in the training corpus
+return 409. No raw peer rows are returned.
+
+Results save the Model A version, taxonomy/rules versions and the bundle,
+corpus, taxonomy and configuration hashes. Input version, comparable-product
+evidence, new original suggestions and their audit events are saved atomically.
+Gap remains observed minus reference in the app database. Missing numeric
+values are JSON null; insufficient basis may be saved with a specific reason.
+The pilot is synchronous and does not persist technical processing failures.
+See the [deployment guide](../ml/trien-khai-ml-render.md) and
+[architecture decision](../decisions/0012-live-model-a-pilot.md).
+
+## Current import and admin privacy contract — 2026-11-13
+
+This amendment supersedes earlier Admin catalog/detail permissions above.
+Each regular account owns its persisted store. Preview and commit derive store
+ownership from authentication, never file-provided account/store fields.
+POST `/api/v1/products/import/preview` accepts `{items: [...]}` and returns
+`{data:{total,create_count,update_count,invalid_count,ignored_columns,rows}}`.
+Each row includes its one-based data-row index, operation, name, price, errors and
+warnings. CSV headers are excluded from data-row numbering. Commit accepts the
+same raw items, revalidates them and returns counts for created/updated records.
+The existing bare-array commit body remains accepted. Missing/blank update fields
+retain existing values. Imports do not recompute or mutate historical analyses.
+Import identity is a source product code scoped to the store, or a warned
+deterministic name key. Category names resolve/create supporting categories.
+Product writes now also validate HTTP(S) `image_urls` and `video_url`.
+Limits are 1,000 data rows and 256 KiB JSON body. Preview never writes records.
+
+Admin's `/api/v1/admin/summary` DTO exposes counts, `recent` saved batches and
+technical `versions`. `analysis_requests` and `running_requests` are null until
+job tracking exists. Detailed customer product/category/analysis/action routes
+return 403 for Admin. Correct-password suspended login returns
+`403 ACCOUNT_SUSPENDED`; wrong credentials remain 401.
+
+## Store-owner product archive
+
+`DELETE /api/v1/products/:id` is owner-scoped and sets `products.archived_at`.
+A repeated request returns the same success for the owning active store.
+`GET /api/v1/products` lists active products by default and accepts `archived=true`
+for archived products. Direct product and saved history reads remain owner-scoped.
+
+Archived products are excluded from active store counts, overview priorities
+and suggestion cards. Their original analyses, suggestions and work history
+are retained. Archived products cannot be edited, analyzed again or assigned
+new work. A reimport with an archived SKU creates a new active record; only
+active records participate in matching. Apply migration 007 before backend
+deployment.
+
+## Saved analysis timeline — 2026-11-18
+
+The Analysis page uses the existing owner-scoped
+`GET /api/v1/products/:id/analyses` endpoint. The chart maps `analyzed_at`
+to the horizontal time axis and frozen `input_snapshot_json.quantity_sold`
+to the vertical sales axis. Every analysis has a selectable marker. Missing
+sales use a separate diamond marker outside the numeric scale. Zero is a
+valid observation. The selected analysis controls the evidence and actions.
+The page defaults to the newest result within the active range. Date filters
+are inclusive in Asia/Ho_Chi_Minh, from the most recent June 1 through the
+current date by default. Explicit analysis IDs select results within that range.
+
+## Store-scoped workspace reads
+
+- `GET /api/v1/workspace/summary` returns `store_name`,
+  `latest_analyzed_at`, `proposed_count`, and `legacy_statuses` for the
+  authenticated active store.
+- `GET /api/v1/analysis-workspace?from=YYYY-MM-DD&to=YYYY-MM-DD` accepts
+  optional `product_id` or `analysis_id` for a bookmarked analysis. The owner
+  receives `product` with `category_name`, a `timeline` of `id`,
+  `analyzed_at` and frozen `quantity_sold`, and `latest` with `analysis`
+  and `actions`, or null when there is no result in range. Boolean `has_analysis`
+  indicates whether any result exists for the scoped product across all dates. Vietnam calendar
+  days are inclusive. Timeline order is `analyzed_at DESC, id DESC`.
+- `GET /api/v1/products/:id/analyses/:analysisId` returns the matching
+  `{analysis, actions}` only when the product belongs to the authenticated
+  active store and the analysis belongs to the product. Unavailable IDs return 404. Admin is denied access to these owner routes.
+- `GET /api/v1/products?view=catalog` returns the requested page and total
+  after applying name/code search, category, latest status and the concluded
+  filter. The server supports default concluded-first ordering, price
+  ascending and quantity sold descending with product ID as the tie-breaker.
+  Each row exposes product table fields, `latest_status`, `product_type`,
+  and `action_titles`. The response also includes `undecided_count` in
+  the current product search/category scope before status filtering.
+
+## Admin pagination and reporting
+
+- `GET /api/v1/stores?page=1&limit=50` accepts optional `search` for Admin
+  store name or ID, and optional `sort=products_desc|products_asc`. Sorting
+  applies to the full matched set before pagination, includes empty stores,
+  and breaks equal product counts by ascending store ID. Admin responses include `totals.stores` and
+  `totals.products` for the whole system. The page count uses the matching
+  stores. User responses preserve owner scope and contain no system totals.
+- `GET /api/v1/admin/accounts?page=1&limit=50` supports optional literal
+  case-insensitive name/email `search` and `status=active|suspended`.
+  Counts reflect the filters. The legacy `accounts` alias shares the handler.
+- `GET /api/v1/admin/summary` accepts `view=overview|monitor|configuration`.
+  Overview includes system totals and recent activity, monitor includes
+  `recent`, and configuration includes `versions`. Omitting the view
+  returns the full aggregate contract. These endpoints require active Admin
+  authorization.
+
+## Current store statistics
+
+- `store_stats` stores one current aggregate row per `store_id`, including
+  product and saved-analysis totals, the latest result's status distribution,
+  category counts, and open work counters. `proposed_count` includes all saved
+  analyses for the sidebar. `pending_review_count` counts only proposals on
+  the latest analysis of each product for the overview card.
+- `store_current_analysis` stores one current pointer per analyzed product to
+  maintain accurate deltas and limit priority reads. Latest order is
+  `analyzed_at DESC, id DESC`. The immutable source records remain in
+  `product_analyses`.
+- `GET /api/v1/workspace/overview` returns `summary`, saved `metrics`,
+  `categories`, up to eight `priority` rows and up to four `suggestions`
+  scoped to the authenticated active store. An account with no active store
+  receives null summary and metrics and empty lists.
+- Migration 005 backfills and installs triggers in the same transaction.
+  Product, result and action changes and their counter changes commit or
+  roll back together. The Admin store endpoint uses the same saved counts
+  for both sort directions and keeps its existing pagination contract.
+
+## Paginated suggestion cards
+
+- `GET /api/v1/actions?view=cards&page=1&limit=20` scopes the results to the
+  authenticated active store. It accepts `analysis_id`, `type`, `status`,
+  and literal `search` across action title and ID. It orders by
+  `updated_at DESC, id DESC` before applying the requested page.
+- The response extends the paginated action shape with `product` on each
+  card, unfiltered `status_counts` and `types`, filtered
+  `matched_status_counts`, and a `has_analyses` flag. Counts describe all
+  matches in their respective scope. The UI groups the current page by
+  status in Kanban.
+- `GET /api/v1/analyses?view=picker` returns paged IDs and product names for
+  the add-work dialog. Optional search matches product name or analysis ID.
+  The default action and analysis endpoints retain their existing contracts.
+
+## Workspace and Admin notifications
+
+- `GET /api/v1/workspace/notifications` is owner-scoped (`reviewer` only; Admin
+  receives `403 STORE_DATA_PRIVATE`) and returns `{declined, pending_reanalysis,
+completed, ml_configured}` derived from persisted store analyses and active
+  products (`archived_at IS NULL`). `declined` compares the latest saved
+  analysis against the immediately preceding saved analysis; `pending_reanalysis`
+  flags unanalyzed products or products updated after their latest analysis.
+- `GET /api/v1/admin/notifications` requires active Admin authorization and
+  returns aggregate `{ml_configured, suspended_accounts, recent_batches}`
+  without disclosing individual customer products or suggestions.
+
+## Integrated offline and compatibility contracts
+
+The active frontend retains the current workspace APIs and screen structure.
+The older bounded endpoints below remain protected compatibility reads for CLI
+ownership regression and external consumers; they do not replace live inference,
+date-bounded timelines, current store projections or the paginated card UI.
+
+## Offline ML import bundle (2026-11-17)
+
+The sellens-ml-import-v1 local bundle is an ingestion contract, not a new HTTP DTO.
+prepare-ml-import.py validates snapshot identity, numerical fields, versions,
+timestamps and immutable recommendation text against the two CSVs. manifest.json
+records input and record hashes/counts. records.ndjson stores frozen product input,
+ML analysis, source-peer comparison and original hypotheses. These outputs stay
+under ignored data/processed. Seller-to-store mapping is explicit and recorded in
+analysis_runs.manifest_json; source seller metadata confers no ownership.
+
+New analyses remain ineligible/needs-review with quality_acceptance=false and
+prediction_origin=unavailable until prediction provenance is independently supplied.
+Invalid-model and ambiguous-source flags stay in the frozen input. Reused analyses
+retain their original run and actions; the new manifest records reused IDs.
+Same source identities in a different store, changed same-run input, ambiguous
+existing analyses or divergent hypotheses stop ingestion. No existing record is
+overwritten. New product category_id remains null until category mapping is agreed.
+Peer source IDs stay in comparison_json; peer-detail endpoints are not added.
+
+## Catalog page API (2026-11-17)
+
+GET /api/v1/products/catalog is a store-owner-only listing view. It is declared
+in server/api.ts, retaining existing /products consumers and Admin privacy rules.
+Strict query fields: page(1..1000000),limit(1..100;default20),q(max200),category_id,
+store,status(existing legacy/ML statuses or no_analysis),type(max150),sort(empty,
+price,sales),analysable_only(true,false). Other-store requests return404.
+
+Response: data(Product list summaries),pagination(page,limit,filtered total),
+categories(owner-store category facets),analyses(latest page analysis ID/product ID/
+status/type/time),actions(page latest-analysis action ID/analysis ID/title),store,
+facets(statuses/types from the complete owned store),summary(total,undecided_count,
+proposed_actions for the complete owned store). List description is null; large
+source/evidence/snapshot/audit payloads remain on existing detail endpoints.
+IDs and SQL numeric product listing values remain strings. Nulls stay null.
+
+Latest means analyzed_at DESC,id DESC. Default product order puts conclusions
+ahead of no-analysis/insufficient_data; price ascending and sales descending put
+nulls last; every order ends with product ID. The analysable-only filter preserves
+the existing UI definition: has analysis and status is not insufficient_data.
+It is not an ML quality/eligibility gate. Peer evidence, action originals, statuses
+and analysis eligibility are never recomputed by the catalog API.
+
+Frontend /user/products requests only page data. Export explicitly covers the
+current page. Other screens and full exports are outside this scoped change.
+
+## Bounded User workspace APIs (2026-11-17)
+
+All routes below are GET, guarded centrally, owner-only and read-only. Admin uses
+existing aggregate-only admin APIs, not customer detail. Store is resolved from
+the active authenticated owner; arbitrary owner/store fields are not accepted.
+
+- /api/v1/stores/me/summary: store, summary(global latest-result metrics,
+  status_counts,category counts,sidebar global_proposed,last_analysis_at),
+  data(bounded priority/current-work previews and associated product summaries).
+  Current-result action metrics count only latest results; global_proposed counts
+  all owned work, preserving the sidebar's existing meaning.
+- /api/v1/products/options and /api/v1/analyses/options: q(max200),page,limit
+  (default20,max100). Return data/pagination with product or analysis choices.
+- /api/v1/analyses/workspace: optional product_id,analysis_id,history_page,
+  actions_page (positive bounded page numbers). Return store,proposed_actions,
+  data(one product,at most one full frozen analysis,up to20 linked actions,category),
+  history(up to20 result summaries),history_pagination,actions_pagination.
+  Explicit invalid pair or foreign record returns404. Default prefers the first
+  product with a saved ml_v2 result; latest is analyzed_at DESC,id DESC.
+- /api/v1/actions/workspace: q(max200),status,type,analysis_id,page,limit(default12,
+  max100). Return store,data(page of full work records with summary associations),
+  pagination(filtered total),summary(global total/states),facets(types),
+  filtered_states(Kanban totals for matching filters). Order updated_at DESC,id DESC.
+
+IDs/numerics keep their existing string/null contracts. q uses literal substring
+matching. Historical analysis inputs, references, evidence, origins and hypothesis
+text are never recomputed by these read APIs. The frontend audit requests existing
+/actions/:id/history with page/limit20; PATCH/create still use existing validators
+and expected_updated_at/rejection-reason rules. Kanban is a paged view. Exports
+cover only labelled aggregate/profile/page scope, not unbounded collections.
+
+Source checksum is part of saved-analysis reuse identity. Other-source analyses
+and their audited actions remain immutable historical versions. Category/media
+enrichment changes display metadata only, never frozen model inputs.
+
+## Retraining observation export (proposal, 2026-11-26)
+
+The scheduled retraining job (`ml/src/retrain/`, see [retrain automation](../ml/retrain-automation.md))
+reads verified sales observations through a read-only view `ml_training_observations`. The
+view and its source table (proposed `product_sales_observations`) are backend-owned and not yet
+created. One row per verified observation; older observations stay in the table:
+
+| Column                                                                                                                                                              | Meaning                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `store_id`, `sku`                                                                                                                                                   | Application store and the store's SKU; together identify a product                           |
+| `source_product_id`                                                                                                                                                 | Corpus product ID (`SP-` prefix allowed) when the product came from the snapshot, else blank |
+| `observed_at`                                                                                                                                                       | When the store recorded the cumulative sales (ISO 8601, required)                            |
+| `verified_at`                                                                                                                                                       | When an Admin approved the import batch (required; unverified rows must not appear)          |
+| `quantity_sold`                                                                                                                                                     | Cumulative sales at `observed_at`, non-negative integer                                      |
+| `currency`                                                                                                                                                          | `VND`; other currencies are dropped                                                          |
+| `product_name`, `description`, `category_raw`, `brand`, `fulfillment_type`, `price`, `original_price`, `rating_average`, `review_count`, `image_count`, `has_video` | Listing state at `observed_at`                                                               |
+| `import_batch_id`                                                                                                                                                   | Approved import batch                                                                        |
+
+The job keeps the latest observation per (`store_id`, `sku`). A product with a corpus
+`source_product_id` replaces its snapshot row and keeps the snapshot seller for seller-grouped
+evaluation; other products get `product_id = store-<store_id>-<sku>` and `seller_id = store:<store_id>`.
+No API field, column or status of the running application changes.
+
+ML inference addition (2026-11-26): `/v1/infer` may now return 200 for a corpus `source_product_id`
+when the bundle carries out-of-fold predictions and the listing inputs are unchanged (same response
+fields). A corpus product with changed listing inputs returns HTTP 409 with detail
+`CORPUS_LISTING_CHANGED`; the existing `PRODUCT_IN_MODEL_CORPUS` remains for bundles without the file.
+
+## Self-registration, Google OAuth, and Email OTP flows (2026-11-29)
+
+Migration `008_auth_google_otp.sql` adds `users.google_sub`, `users.email_verified_at`,
+`sellens_email_otps`, and `sellens_google_prefills`:
+
+- Public routes on `/api/v1/auth/*`: `GET auth/providers`, `GET auth/google/url`,
+  `POST auth/google/callback`, `GET auth/google/prefill`, `POST auth/register/request-otp`,
+  `POST auth/register/verify-otp`, `POST auth/password/forgot`,
+  `POST auth/password/verify-otp`, and `POST auth/password/reset`. The existing
+  `auth/providers` field `smtp_enabled` reports whether an OTP email transport
+  has credentials configured. It includes SMTP, Gmail API, and Brevo HTTPS delivery.
+- Self-registered accounts always receive role `reviewer` (mapped to API role `user`)
+  and one active assigned `stores` row (auto-created by trigger and updated with the
+  chosen `store_name`) only after verifying the 6-digit Email OTP. OTP verification
+  returns `{ activated: true, account }` without issuing a session cookie so the user
+  authenticates via Login afterward. OTPs expire in 10 minutes, enforce a 45-second
+  resend cooldown, and lock after 5 invalid attempts.
+- Next.js `/api/auth/google/callback` exchanges the Google code server-side, sets the
+  HttpOnly `sellens-session` cookie directly on existing active-account login (`403`
+  `ACCOUNT_NOT_REGISTERED` if the Google account has not registered yet), or redirects
+  to `/login?tab=register&google_prefill=...` during registration so Google profile
+  details pre-fill the form without exposing `CLIENT_SECRET` or Gmail SMTP credentials.

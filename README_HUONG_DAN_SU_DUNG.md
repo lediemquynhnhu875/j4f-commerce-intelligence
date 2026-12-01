@@ -6,6 +6,10 @@ Tài liệu này hướng dẫn thao tác trên giao diện đang kết nối ba
 
 Sellens giúp bạn xem sản phẩm, đối chiếu số bán với nhóm sản phẩm tương tự, đọc bằng chứng và theo dõi các công việc cải thiện. Hệ thống hỗ trợ quyết định từ dữ liệu đã ghi nhận; kết quả không phải cam kết tăng doanh số hoặc dự báo số bán trong tương lai.
 
+> **Cập nhật phạm vi:** Đã gỡ toàn bộ trang demo/preview và liên kết đăng nhập mock. Hai trang Admin Quản lý sản phẩm, Quản lý danh mục đã bị gỡ và URL cũ trả 404. User hiện vẫn xem catalog; chức năng thêm/sửa/import cho User và gọi ML trực tiếp chưa được triển khai trong thay đổi này.
+
+> **Cập nhật cửa hàng:** Mỗi tài khoản User có một cửa hàng riêng. User1 sở hữu **J4F store** và dữ liệu hiện có; User2 hiện chưa có sản phẩm/phân tích/đề xuất. Tên cửa hàng ở đầu trang lấy từ database. Trang Admin Cửa hàng đã hiển thị danh sách thật; chưa hỗ trợ chuyển chủ sở hữu. Mô tả catalog chung và cửa hàng chưa khả dụng bên dưới là nội dung cũ, được thay thế bởi cập nhật này.
+
 ## Mục lục
 
 - [1. Bắt đầu sử dụng và các thao tác chung](#bat-dau)
@@ -19,11 +23,9 @@ Sellens giúp bạn xem sản phẩm, đối chiếu số bán với nhóm sản
   - [3.1. Tổng quan hệ thống](#admin-tong-quan)
   - [3.2. Quản lý cửa hàng](#admin-cua-hang)
   - [3.3. Quản lý tài khoản](#admin-tai-khoan)
-  - [3.4. Quản lý sản phẩm](#admin-san-pham)
-  - [3.5. Quản lý danh mục](#admin-danh-muc)
-  - [3.6. Kết quả đã lưu](#admin-ket-qua)
-  - [3.7. Cấu hình đã lưu](#admin-cau-hinh)
-  - [3.8. Quy trình thực hành cho Admin mới](#admin-thuc-hanh)
+  - [3.4. Kết quả đã lưu](#admin-ket-qua)
+  - [3.5. Cấu hình đã lưu](#admin-cau-hinh)
+  - [3.6. Quy trình thực hành cho Admin mới](#admin-thuc-hanh)
 - [4. Cách hiểu trạng thái và số liệu](#trang-thai)
 - [5. Các tình huống thường gặp](#cau-hoi)
 - [6. Tài liệu dành cho người cài đặt hệ thống](#cai-dat)
@@ -40,9 +42,9 @@ Admin cung cấp tài khoản và mật khẩu cho người sử dụng. Hiện 
 | --- | --- | --- |
 | Xem sản phẩm, phân tích và bằng chứng đã lưu | Có | Có |
 | Chấp nhận, từ chối, theo dõi công việc cải thiện trên giao diện | Có, tại Đề xuất cải thiện | Không có trang thao tác công việc tương ứng trong menu Admin hiện tại |
-| Thêm, sửa, xóa sản phẩm | Không | Có, trong giới hạn dữ liệu được phép thay đổi |
+| Thêm, sửa, xóa sản phẩm trên giao diện | Chưa triển khai | Đã gỡ trang quản lý |
 | Tạo tài khoản, khóa hoặc kích hoạt tài khoản | Không | Có |
-| Thêm, xóa danh mục sản phẩm | Không | Có |
+| Thêm, xóa danh mục sản phẩm trên giao diện | Không | Đã gỡ trang quản lý |
 | Xem các phiên bản cấu hình đã lưu | Không có trang riêng | Có, chỉ đọc |
 | Tạo cửa hàng, phân chia sản phẩm cho từng cửa hàng | Chưa có | Chưa có |
 | Bấm nút chạy mô hình để phân tích mới | Chưa có | Chưa có |
@@ -59,7 +61,7 @@ Admin cung cấp tài khoản và mật khẩu cho người sử dụng. Hiện 
 
 Nếu không đăng nhập được, kiểm tra email, chữ hoa/chữ thường trong mật khẩu và trạng thái tài khoản với Admin. Khi đã hết phiên đăng nhập, đăng nhập lại để tiếp tục.
 
-**Phân biệt giao diện thật và preview:** liên kết **Xem giao diện mock riêng** dẫn đến trang đăng nhập minh họa `/preview/demo-login`. Các trang làm việc `/preview/user/*` và `/preview/admin/*` sử dụng dữ liệu mẫu viết trong frontend. Thao tác ở đó không quản lý dữ liệu thật trên Neon và không cấp quyền cho tài khoản thật. Để làm việc với dữ liệu thật, sử dụng các trang `/user/*` hoặc `/admin/*` sau khi đăng nhập thật.
+**Đăng nhập:** Chỉ sử dụng tài khoản thật được Admin cấp. Các trang `/preview/*` và đăng nhập mock đã được gỡ.
 
 ### 1.3. Những thành phần có ở nhiều trang
 
@@ -82,7 +84,7 @@ Nếu không đăng nhập được, kiểm tra email, chữ hoa/chữ thường
 **Phạm vi của nút Xuất dữ liệu ở đầu trang:**
 
 - Tại trang sản phẩm: xuất toàn bộ sản phẩm đã tải, không chỉ các dòng đang lọc, trang đang xem hoặc sản phẩm đã tích chọn.
-- Tại Đề xuất cải thiện: xuất toàn bộ công việc đã tải, không chỉ danh sách đang lọc.
+- Tại Đề xuất cải thiện, bấm **Xuất dữ liệu** để tải toàn bộ công việc của cửa hàng.
 - Tại các trang còn lại: xuất gói dữ liệu đã tải theo quyền tài khoản, có thể gồm sản phẩm, danh mục, phân tích, công việc; với Admin còn có danh sách tài khoản. Vì vậy, tệp có thể chứa dữ liệu rộng hơn nội dung đang hiển thị.
 - Trang chi tiết phân tích và trang giám sát còn có nút xuất riêng cho một kết quả; xem hướng dẫn tại từng trang.
 
@@ -152,7 +154,7 @@ Số trên chuông thông báo có thể khác ô Đề xuất cần duyệt: ch
 
 #### Trang này để làm gì?
 
-Đây là nơi tìm sản phẩm và chọn sản phẩm cần xem phân tích. User xem dữ liệu tại đây; các nút tạo, sửa, xóa sản phẩm chỉ có ở giao diện Admin.
+Đây là nơi tìm sản phẩm và chọn sản phẩm cần xem phân tích. User xem dữ liệu tại đây. Trang quản lý sản phẩm Admin đã được gỡ; chức năng thêm/sửa/import dành cho User chưa triển khai.
 
 #### Cách đọc một dòng sản phẩm
 
@@ -166,6 +168,8 @@ Số trên chuông thông báo có thể khác ô Đề xuất cần duyệt: ch
 | **Đánh giá** | Điểm đánh giá và số lượt đánh giá trong ngoặc. Ví dụ `4,20 (29)` là điểm 4,20 với 29 lượt đánh giá. |
 | **Trạng thái** | Trạng thái của kết quả phân tích mới nhất, hoặc Chưa có phân tích. |
 | **Xem** | Mở trang phân tích của sản phẩm tương ứng. |
+| **Xóa** | Mở popup xác nhận để đưa sản phẩm ra khỏi danh mục đang dùng. |
+| **Đã lưu trữ** | Lọc danh sách sản phẩm đã xóa khỏi danh mục. Bấm **Xem** để đọc lại kết quả cũ. |
 
 Mã hiển thị ưu tiên mã sản phẩm nguồn: `SP-<mã nguồn>`. Nếu chưa có mã nguồn, giao diện dùng `SP-<ID nội bộ>`. Đây là quy ước hiển thị, không phải bạn phải tự tạo thêm một trường mã mới.
 
@@ -183,6 +187,7 @@ Các bộ lọc kết hợp với nhau. Nếu vừa chọn danh mục vừa ch�
 #### Chọn sản phẩm và mở phân tích
 
 - Cách nhanh nhất: bấm **Xem** ở đúng dòng sản phẩm.
+- Khi cần bỏ một sản phẩm, bấm **Xóa → Xác nhận**. Sản phẩm sẽ rời danh mục đang dùng, còn kết quả phân tích và lịch sử đề xuất được giữ lại. Để tìm lại, bật bộ lọc **Đã lưu trữ**.
 - Hoặc tích ô ở dòng sản phẩm rồi bấm **Xem phân tích đã chọn (N)**.
 - Ô chọn ở đầu bảng chỉ chọn/bỏ chọn các sản phẩm **trên trang hiện tại**, không chọn toàn bộ catalog.
 - Lựa chọn có thể còn được giữ khi chuyển trang hoặc đổi bộ lọc. Nếu không chắc đang chọn gì, bấm Đặt lại và chọn lại sản phẩm cần xem.
@@ -196,7 +201,9 @@ Mở trang phân tích chỉ đọc kết quả đã lưu. Với sản phẩm ch
 
 #### Mở đúng sản phẩm và đúng lần phân tích
 
-Bạn có thể mở trang này từ nút **Xem** của sản phẩm, **Phân tích** trong Tổng quan hoặc menu Kết quả phân tích. Dùng bộ chọn **Sản phẩm phân tích** để chuyển sang sản phẩm khác.
+Bạn có thể mở trang này từ nút **Xem** của sản phẩm, **Phân tích** trong Tổng quan hoặc menu Kết quả phân tích. Bấm **Chọn sản phẩm khác** để về Danh mục, tìm theo mã hoặc tên rồi bấm **Xem**.
+
+Nếu sản phẩm chưa từng có kết quả phân tích, dưới thẻ sản phẩm sẽ hiện thông báo **Sản phẩm đã chọn chưa có kết quả phân tích**. Nếu sản phẩm đã có lịch sử mà khoảng đang chọn không có kết quả, hãy đổi khoảng ngày hoặc bấm **Đặt lại**.
 
 Mặc định, giao diện ưu tiên kết quả mới nhất của sản phẩm. Khi mở một mục trong Lịch sử kết quả hoặc liên kết có chỉ định lần phân tích, bạn đang xem **đúng lần được chọn**, có thể là kết quả cũ.
 
@@ -264,8 +271,8 @@ Các ô đếm trên **toàn bộ dữ liệu công việc đã tải**, không 
 | **Tìm công việc** | Nhập tiêu đề hoặc số mã công việc. Tìm kiếm hiện chưa dựa vào tên sản phẩm hoặc mã `SP-…`. |
 | **Trạng thái công việc** | Chọn trạng thái cần xem hoặc tất cả trạng thái. |
 | Các nhóm loại công việc | Bấm **Tất cả**, **Rà soát giá**, **Rà soát ảnh**, **Rà soát video**, **Bổ sung mô tả**, **Phản hồi khách hàng**, **Hiển thị / tồn kho**, **Khả năng hiển thị**, **Ảnh / video**, **Công việc khác** khi nhóm đó có trong dữ liệu. |
-| **Danh sách** | Xem các thẻ công việc, tối đa 12 việc mỗi trang; dùng phân trang để xem tiếp. |
-| **Kanban** | Xem công việc trong 6 cột trạng thái. Cuộn ngang khi màn hình không đủ rộng. Hiện di chuyển trạng thái bằng nút, chưa kéo thả thẻ giữa các cột. |
+| **Danh sách** | Xem tối đa 20 thẻ mỗi trang. Dùng **Trang trước** và **Trang sau** ngay trên danh sách để xem tiếp. |
+| **Kanban** | Xem các thẻ của trang hiện tại theo 6 cột trạng thái. Bộ đếm mỗi cột cho biết số thẻ trên trang và tổng khớp bộ lọc. Cuộn ngang nếu màn hình hẹp. Dùng các nút trên thẻ để đổi trạng thái. |
 | **Xem tất cả** khi đang giới hạn theo phân tích | Bỏ giới hạn của lần phân tích được mở từ trang bằng chứng. Nếu vẫn thiếu việc, kiểm tra thêm ô tìm kiếm, trạng thái và nhóm loại. |
 
 Khi đi từ nút Xem đề xuất trong trang phân tích, có dòng **Đang xem đề xuất của phân tích #…**. Hãy kiểm tra số phân tích này nếu bạn chỉ thấy vài công việc thay vì toàn bộ.
@@ -346,19 +353,17 @@ Nếu hệ thống báo dữ liệu đã bị thay đổi bởi thao tác khác,
 
 ## 3. Giao diện Admin
 
-Admin quản lý tài khoản và catalog, đồng thời kiểm tra các kết quả đã lưu. Vai trò này không đồng nghĩa rằng mọi chức năng minh họa trong preview đã có trên hệ thống thật.
+Admin quản lý tài khoản và theo dõi hệ thống, kết quả đã lưu. Không còn trang quản lý sản phẩm/danh mục hoặc giao diện preview.
 
 | Trang trong menu | Địa chỉ | Công việc chính |
 | --- | --- | --- |
 | **Tổng quan hệ thống** | `/admin/overview` | Đọc thống kê, kết nối và các kết quả gần nhất. |
 | **Quản lý cửa hàng** | `/admin/stores` | Xem trạng thái chưa thiết lập; hiện chưa quản lý cửa hàng thật. |
 | **Quản lý tài khoản** | `/admin/accounts` | Tạo tài khoản, tạm khóa hoặc kích hoạt. |
-| **Quản lý sản phẩm** | `/admin/products` | Xem, tìm, thêm, sửa, xóa sản phẩm khi được phép. |
-| **Quản lý danh mục** | `/admin/categories` | Tạo danh mục và xóa danh mục chưa được sử dụng. |
 | **Kết quả đã lưu** | `/admin/monitor` | Tìm từng lượt phân tích, xem dữ liệu gốc và xuất kết quả. |
 | **Cấu hình đã lưu** | `/admin/configuration` | Đọc phiên bản mô hình, taxonomy và quy tắc của kết quả đã lưu. |
 
-Admin còn mở được trang bằng chứng `/admin/analysis` từ sản phẩm hoặc giám sát. Trang này không có mục riêng trong menu và dùng cách đọc bằng chứng tương tự User.
+Admin còn mở được trang bằng chứng `/admin/analysis` từ giám sát. Trang này không có mục riêng trong menu và dùng cách đọc bằng chứng tương tự User.
 
 <a id="admin-tong-quan"></a>
 
@@ -397,20 +402,18 @@ Tình trạng kết nối tốt chỉ xác nhận khả năng truy cập hệ th
 
 ### 3.2. Trang Quản lý cửa hàng
 
-**Trạng thái hiện tại: chưa thiết lập chức năng cửa hàng thật.** Trang vẫn có bố cục thống kê và bảng để thể hiện vị trí chức năng, nhưng chưa có dữ liệu/quyền sở hữu cửa hàng để quản lý.
+Trang hiển thị mã, tên, chủ sở hữu, số sản phẩm và trạng thái của từng cửa hàng. Hai ô đầu trang đếm tổng số cửa hàng và tổng sản phẩm đã phân bổ trên toàn hệ thống.
 
-- Tổng cửa hàng và số SKU đã phân bổ chưa có giá trị; một số số liệu kết quả/đề xuất lấy từ catalog chung, không phải của từng cửa hàng.
-- Ô **Tìm cửa hàng** và nút **Thêm cửa hàng** đang bị vô hiệu hóa.
-- Bảng có các cột dự kiến về mã, tên, chủ sở hữu, sản phẩm, phân tích và thao tác, nhưng hiển thị **Cửa hàng chưa được thiết lập**.
-- Chưa thể tạo, sửa, gán User vào cửa hàng hoặc chia sản phẩm cho từng cửa hàng trên trang này.
-
-Không cần thử bấm nhiều lần hoặc tải lại để mở khóa chức năng. Nếu muốn quản lý tài khoản, chuyển sang Quản lý tài khoản; nếu muốn thêm sản phẩm, dùng Quản lý sản phẩm.
+- Mỗi trang hiển thị tối đa **50 cửa hàng**. Bấm **Trang trước** hoặc **Trang sau** để chuyển trang.
+- Nhập tên hoặc mã cửa hàng vào ô tìm kiếm rồi bấm **Tìm kiếm**. Xóa nội dung ô và tìm lại để xem danh sách đầy đủ theo từng trang.
+- Chọn **Nhiều sản phẩm nhất** hoặc **Ít sản phẩm nhất** để sắp xếp các cửa hàng theo số sản phẩm. Danh sách trở về trang đầu sau khi đổi thứ tự. Cửa hàng có 0 sản phẩm đứng đầu khi sắp xếp từ ít đến nhiều.
+- Hệ thống tạo cửa hàng tự động khi Admin tạo tài khoản User. Trang này dùng để tra cứu thông tin đã lưu.
 
 <a id="admin-tai-khoan"></a>
 
 ### 3.3. Trang Quản lý tài khoản
 
-Trang hiển thị bảng **Tài khoản trong catalog chung**, gồm Tên, Email, Vai trò, Trạng thái và Thao tác.
+Bảng gồm Tên, Email, Vai trò, Trạng thái và Thao tác. Mỗi trang hiển thị tối đa **50 tài khoản**. Bạn có thể tìm bằng tên hoặc email, lọc **Hoạt động** hay **Tạm khóa**, rồi dùng **Trang trước** và **Trang sau** để chuyển trang.
 
 #### Tạo tài khoản
 
@@ -425,91 +428,30 @@ Trang hiển thị bảng **Tài khoản trong catalog chung**, gồm Tên, Emai
 | **Vai trò** | Chọn **User** cho người xem/phụ trách công việc; chỉ chọn **Admin** khi người đó cần quyền quản trị. |
 
 3. Bấm **Tạo tài khoản** và chờ lưu xong.
-4. Kiểm tra tài khoản xuất hiện trong bảng, đúng vai trò và trạng thái.
+4. Tìm tài khoản mới bằng email để kiểm tra vai trò và trạng thái.
 5. Cung cấp thông tin đăng nhập cho đúng người qua kênh phù hợp; không đưa mật khẩu vào báo cáo hoặc tệp hướng dẫn công khai.
 
-Mỗi tài khoản mới không tự có một cửa hàng riêng trong phiên bản hiện tại.
+Mỗi tài khoản User mới được tạo kèm một cửa hàng riêng.
 
 #### Tạm khóa hoặc kích hoạt
 
 1. Tìm đúng dòng theo email để tránh thao tác nhầm người.
 2. Bấm **Tạm khóa** nếu tài khoản đang hoạt động, hoặc **Kích hoạt** nếu tài khoản đang bị khóa.
-3. Đọc hộp xác nhận của trình duyệt và xác nhận nếu đúng ý định.
-4. Kiểm tra Trạng thái trong bảng sau khi dữ liệu tải lại.
+3. Kiểm tra tên tài khoản trong hộp thoại và bấm **Xác nhận**.
+4. Kiểm tra trạng thái mới ngay trên dòng vừa thao tác.
 
 Tạm khóa sẽ làm tài khoản không thể tiếp tục sử dụng phiên đang có. Sau khi kích hoạt lại, người đó cần đăng nhập lại; phiên cũ không tự được khôi phục. Nút khóa chính tài khoản Admin đang đăng nhập bị vô hiệu hóa.
 
 **Giới hạn giao diện:** hiện chưa có nút sửa họ tên/email/vai trò, đặt lại mật khẩu hoặc xóa tài khoản. Khi cần các thao tác này, liên hệ người phụ trách hệ thống; không tìm chúng trong hộp tạo tài khoản.
 
 <a id="admin-san-pham"></a>
-
-### 3.4. Trang Quản lý sản phẩm
-
-Cách đọc cột, tìm kiếm, lọc, phân trang và chọn sản phẩm giống [Danh mục sản phẩm của User](#user-san-pham). Admin có thêm các thao tác sau.
-
-#### Thêm sản phẩm
-
-1. Bấm **Thêm sản phẩm**.
-2. Nhập thông tin trong hộp tạo:
-
-| Trường | Yêu cầu / ý nghĩa |
-| --- | --- |
-| **Tên sản phẩm** | Bắt buộc, tối đa 500 ký tự. Nên đủ rõ để phân biệt các sản phẩm. |
-| **Giá** | Có thể để trống nếu chưa biết; nếu nhập phải là số không âm. Không nhập 0 chỉ để thay cho dữ liệu chưa rõ. |
-| **Danh mục** | Chọn danh mục có sẵn; có thể để Chưa phân loại. Muốn có nhóm mới, tạo ở Quản lý danh mục trước. |
-| **Mô tả** | Nội dung mô tả sản phẩm, có thể để trống. |
-
-3. Bấm **Lưu sản phẩm**, chờ **Đang lưu…** kết thúc.
-4. Tìm lại sản phẩm vừa tạo để kiểm tra thông tin.
-
-Sản phẩm mới chưa tự có số liệu phân tích. Trạng thái Chưa có phân tích sau khi thêm là bình thường; hiện chưa có nút chạy ML trực tiếp trong giao diện.
-
-#### Sửa sản phẩm
-
-1. Tìm đúng tên và mã sản phẩm.
-2. Bấm **Sửa** ở dòng tương ứng.
-3. Chỉnh tên, giá, danh mục hoặc mô tả.
-4. Bấm **Lưu sản phẩm**, sau đó kiểm tra lại bảng.
-
-Hộp sửa hiện chưa có trường chỉnh số bán, điểm đánh giá, số đánh giá, mã nguồn, ảnh/video hoặc kết quả ML. Chưa có chức năng tải ảnh/video lên hay import CSV bằng nút trong trang này.
-
-Sửa giá/mô tả trong catalog **không sửa ngược snapshot của phân tích đã lưu** và không tự sinh phân tích mới. Vì vậy có thể thấy giá hiện tại khác giá trong một kết quả lịch sử; cần kiểm tra đúng phần dữ liệu trước khi cho rằng hệ thống sai.
-
-#### Xóa sản phẩm
-
-1. Kiểm tra đúng dòng sản phẩm cần xóa.
-2. Bấm **Xóa**.
-3. Đọc xác nhận của trình duyệt; chỉ đồng ý khi chắc chắn muốn xóa bản ghi đó.
-4. Nếu thành công, sản phẩm không còn trong catalog. Nếu bị báo đang được tham chiếu, dừng lại và kiểm tra dữ liệu liên quan.
-
-Sản phẩm đã có phân tích có thể bị chặn xóa để bảo vệ dữ liệu và lịch sử. Trang không có nút ép xóa hoặc tự xóa toàn bộ phân tích/công việc liên quan. Việc dọn dữ liệu thử nghiệm là công việc bảo trì riêng của người phụ trách kỹ thuật.
-
 <a id="admin-danh-muc"></a>
 
-### 3.5. Trang Quản lý danh mục
-
-Trang hiển thị Mã, Tên, số Sản phẩm và Thao tác. Đây là nhóm quản lý catalog; không phải trình chỉnh sửa toàn bộ taxonomy/quy tắc ghép nhóm của mô hình.
-
-#### Tạo danh mục
-
-1. Bấm **Thêm danh mục**.
-2. Điền **Mã danh mục**: bắt buộc, duy nhất, tối đa 80 ký tự, chỉ dùng chữ thường không dấu `a-z`, số `0-9` và dấu gạch dưới `_`. Ví dụ `tui_deo_cheo`; không dùng khoảng trắng hoặc chữ hoa.
-3. Điền **Tên danh mục**: bắt buộc, tối đa 150 ký tự, có thể dùng tiếng Việt có dấu, ví dụ “Túi đeo chéo”.
-4. Nhập **Mô tả** nếu cần.
-5. Bấm **Lưu danh mục** rồi kiểm tra bảng.
-6. Khi thêm/sửa sản phẩm, chọn danh mục này để đưa sản phẩm vào nhóm.
-
-#### Xóa danh mục
-
-1. Kiểm tra mã, tên và số sản phẩm của danh mục.
-2. Bấm **Xóa danh mục**, đọc xác nhận và xác nhận nếu đúng.
-3. Nếu có sản phẩm đang sử dụng danh mục, hệ thống chặn xóa. Nếu thật sự cần bỏ nhóm đó, trước tiên dùng Sửa sản phẩm để chuyển sản phẩm sang nhóm phù hợp, rồi thử xóa danh mục đã trống.
-
-Hiện chưa có nút sửa danh mục. Thêm hoặc thay đổi danh mục catalog không tự cập nhật loại sản phẩm, nhóm đối chiếu hoặc kết quả trong các phân tích đã đóng băng.
+Hai trang quản lý sản phẩm/danh mục của Admin đã được gỡ. Hướng dẫn thao tác tạo/sửa/xóa tại hai trang này không còn áp dụng.
 
 <a id="admin-ket-qua"></a>
 
-### 3.6. Trang Kết quả đã lưu
+### 3.4. Trang Kết quả đã lưu
 
 #### Mục đích
 
@@ -548,7 +490,7 @@ Không có nút Chạy lại, Thử lại mô hình hoặc sửa trực tiếp k
 
 <a id="admin-cau-hinh"></a>
 
-### 3.7. Trang Cấu hình đã lưu
+### 3.5. Trang Cấu hình đã lưu
 
 Trang dùng để đọc cấu hình gắn với các kết quả đã có, giúp đối chiếu một kết quả được tạo bởi phiên bản nào. **Hiện chỉ xem, chưa chỉnh sửa hoặc triển khai cấu hình.**
 
@@ -571,17 +513,15 @@ Dòng **Chưa có trong kết quả** nghĩa là bản ghi không cung cấp gi�
 
 <a id="admin-thuc-hanh"></a>
 
-### 3.8. Quy trình thực hành cho Admin mới
+### 3.6. Quy trình thực hành cho Admin mới
 
-1. Đăng nhập bằng tài khoản Admin, kiểm tra đúng tên và vai trò.
-2. Vào **Tổng quan hệ thống**, xem trạng thái Web API/PostgreSQL và các kết quả đã lưu.
-3. Khi cần cấp quyền cho người mới, vào **Quản lý tài khoản → Thêm tài khoản**, chọn User hoặc Admin theo đúng nhu cầu.
-4. Nếu cần nhóm sản phẩm mới, tạo ở **Quản lý danh mục** trước.
-5. Vào **Quản lý sản phẩm → Thêm sản phẩm**, điền tên, giá, nhóm và mô tả; kiểm tra lại sau khi lưu.
-6. Không chờ sản phẩm mới tự xuất hiện kết quả ML. Dữ liệu phân tích mới phải được người phụ trách đưa vào hệ thống qua quy trình tích hợp hiện có; chưa có nút import/chạy ML trên trang quản trị.
-7. Với sản phẩm đã có phân tích, vào **Kết quả đã lưu**, chọn mã kết quả, xem snapshot và bấm Xem bằng chứng.
-8. Khi cần kiểm tra nguồn phiên bản, đối chiếu **Cấu hình đã lưu**. Không coi việc chọn phiên bản là đã thay đổi mô hình.
-9. Đăng xuất khi kết thúc công việc.
+1. Đăng nhập bằng tài khoản Admin, kiểm tra đúng vai trò.
+2. Vào Tổng quan hệ thống để xem kết nối và số liệu vận hành.
+3. Vào Quản lý tài khoản để tạo, khóa hoặc kích hoạt tài khoản.
+4. Vào Kết quả đã lưu để xem snapshot và bằng chứng của từng phân tích.
+5. Cấu hình đã lưu chỉ cho xem; Quản lý cửa hàng hiện chưa khả dụng.
+6. Hai trang quản lý sản phẩm/danh mục đã được gỡ. Không dùng hướng dẫn cũ để nhập dữ liệu ở Admin.
+7. Đăng xuất khi kết thúc.
 
 <a id="trang-thai"></a>
 
@@ -644,7 +584,7 @@ Mỗi trạng thái trong cùng nhóm có màu riêng. Khi tìm kiếm, báo cá
 | Có thông tin video nhưng không xem được video trên trang | Dữ liệu hiện diện video phục vụ bằng chứng; giao diện hiện chưa có trình phát/tải video. |
 | Báo xung đột khi lưu công việc | Có thay đổi khác sau thời điểm bạn tải dữ liệu. Ghi lại nội dung chưa lưu, Tải lại, đọc trạng thái mới rồi thao tác tiếp. |
 | Xóa sản phẩm/danh mục bị chặn | Bản ghi đang được dữ liệu khác tham chiếu. Không phải mọi bản ghi đều được phép xóa. Với danh mục, xem sản phẩm đang sử dụng; với sản phẩm đã phân tích, nhờ kỹ thuật kiểm tra nhu cầu bảo trì. |
-| Nút cửa hàng hoặc Lưu phiên bản không bấm được | Chức năng này chưa khả dụng trong phiên bản thật. Đây không phải đã lưu thành công hay lỗi mật khẩu. |
+| Nút cửa hàng hoặc Lưu phiên bản không bấm được | Chức năng này chưa khả dụng. Đây không phải đã lưu thành công hay lỗi mật khẩu. |
 | Bấm Tải lại nhưng kết quả ML không đổi | Tải lại chỉ đọc dữ liệu đã lưu, không chạy suy luận mới. |
 | Hoàn thành công việc nhưng trạng thái sản phẩm vẫn vậy | Trạng thái công việc và kết quả phân tích độc lập. Cần dữ liệu/kết quả mới để đánh giá lại, không sửa kết quả cũ bằng thao tác hoàn thành. |
 | Tệp xuất có nhiều dữ liệu hơn danh sách đang lọc | Nút Xuất dữ liệu đầu trang xuất dữ liệu đã tải theo phạm vi mô tả ở mục 1.3, chưa xuất riêng phần đang lọc. |
@@ -662,3 +602,38 @@ Người sử dụng thông thường chỉ cần website và tài khoản đã 
 - [Trạng thái triển khai hiện tại](docs/CURRENT_STATE.md): các phần đã có và những giới hạn cần tiếp tục xử lý.
 
 Tài liệu này mô tả thao tác theo giao diện hiện tại. Các chức năng cửa hàng, cấu hình có thể chỉnh sửa và phân tích ML theo yêu cầu chỉ nên được đưa vào hướng dẫn sử dụng sau khi đã được triển khai và xác minh riêng.
+
+## Cập nhật thao tác ngày 13/11/2026
+
+### User nhập sản phẩm
+
+Trong Danh mục sản phẩm, bấm **Import dữ liệu**, chọn CSV hoặc JSON. Hệ thống tự
+nhận diện các cột Việt/Anh, chuẩn hóa giá/số lượng/ảnh/video và gắn dữ liệu vào
+cửa hàng đang đăng nhập. Xem số dòng thêm mới, cập nhật, cần kiểm tra và các cột
+được bỏ qua trước khi bấm **Xác nhận nhập**. Dòng lỗi cần được sửa trong file rồi
+chọn lại file. Mã sản phẩm ổn định giúp cập nhật đúng sản phẩm ở lần nhập sau.
+Nếu thiếu mã, hệ thống dùng tên để nhận diện và hiển thị cảnh báo. Ô trống khi
+cập nhật giữ thông tin hiện có. Tối đa 1.000 dòng và 256 KB dữ liệu gửi mỗi lần.
+Ảnh/video cần là địa chỉ HTTP(S). Chọn số sản phẩm mỗi trang bằng ô 10/20/50/100.
+
+### Admin quản lý tài khoản và hoạt động
+
+Tạm khóa/Kích hoạt mở popup xác nhận. Trạng thái của đúng tài khoản đổi ngay,
+chỉ nút đang xử lý bị vô hiệu hóa. Lưu thất bại sẽ khôi phục trạng thái cũ và báo
+qua popup. Tài khoản bị khóa đăng nhập đúng mật khẩu sẽ nhận hướng dẫn liên hệ
+quản trị viên. Tổng quan và Hoạt động phân tích hiển thị số liệu theo cửa hàng.
+Các đợt kết quả đã lưu được ghi rõ, số yêu cầu đang chạy chờ tích hợp ML.
+Các mô tả cũ về Admin xem chi tiết dữ liệu sản phẩm/phân tích được thay thế bởi
+quyền xem số liệu tổng hợp trong bản cập nhật này.
+
+## Xem số bán và bằng chứng qua các lần phân tích
+
+Trong **Kết quả phân tích**, chọn sản phẩm để xem **Số lượng bán ra theo thời
+gian** ngay dưới thẻ sản phẩm. Trục ngang là thời điểm phân tích theo giờ
+Việt Nam. Trục dọc là số bán ghi trong dữ liệu của từng lần phân tích.
+Mặc định biểu đồ hiển thị từ ngày 01/06 gần nhất đến hôm nay. Dùng **Từ ngày**
+và **Đến ngày** để thu hẹp khoảng xem, hoặc bấm **Đặt lại** để trở về mặc định.
+
+Bên dưới biểu đồ, mục **Bằng chứng quan sát** mở kết quả mới nhất. Bấm một
+điểm trên biểu đồ để xem bằng chứng của lần đó. Bấm **Về mốc mới nhất** để
+quay lại. Điểm hình thoi đánh dấu lần phân tích chưa có số bán.

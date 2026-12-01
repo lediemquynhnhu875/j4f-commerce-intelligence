@@ -24,6 +24,16 @@ Tasks are displayed and numbered in a dependency-valid recommended order. Choose
 
 Task IDs were revised at the user's request before any task was claimed or completed. Use the [ID migration](../../docs/decisions/0003-ui-preview-first-task-order.md) when referring to the older checklist. Do not renumber once execution starts.
 
+## Deployment-testing amendment
+
+- Pilot implementations cover pieces of T003, T006–T012. FastAPI loads a
+  trusted fixed bundle, an owning User can request and save one new result
+  with a repeat-safe key, and the UI refreshes saved evidence after success.
+- The pilot has local test evidence with a synthetic trained bundle and an
+  isolated database. T013 still needs deployment with the team's actual model,
+  and the original full acceptance criteria stay unchecked. See
+  [current state](../../docs/CURRENT_STATE.md#live-model-a-deployment-pilot).
+
 ## Phase 1: User Story 3: mock analysis result UI
 
 **Goal**: Produce an inspectable synthetic preview without waiting for a real service.
@@ -102,7 +112,10 @@ Task IDs were revised at the user's request before any task was claimed or compl
 - [ ] T009 [US2] Implement the server-only authenticated model client in `frontend/src/server/clients/model-service.ts`.
   - Primary owner (proposed): **Mai**. Reviewer: **Nhung**. Collaborators: None.
   - Dependencies: T005, F001/T008.
-  - Completion criteria: Token/url never shipped to browser; configurable30s timeout; schema version and validated responses required.
+  - Completion criteria: Token and URL stay server-side. The pilot bounds the
+    backend-to-ML wait at 90 seconds and the proxy wait for analysis at 165
+    seconds. Validate schema version and response, and distinguish upstream
+    authentication, blocked requests, malformed results and timeouts.
   - Verification: Mock transport tests for timeout, malformed body and auth failure; label mocked tests.
 
 - [ ] T010 [US2] Implement analysis request, idempotency and frozen input/output persistence in `frontend/src/server/services/analysis.ts`.

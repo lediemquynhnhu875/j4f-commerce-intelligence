@@ -4,9 +4,11 @@
 
 - Next.js serves the connected frontend and isolated previews in `frontend/` and web API in `backend/`.
 - The web backend owns application logic, PostgreSQL access on Neon, and user actions.
-- Python/FastAPI model serving remains pending and reuses `ml/src/`; no service was moved.
-  `ml/src/serving/` provides the loading and single-product scoring that service needs,
-  so the remaining work there is HTTP, not modelling.
+- Python/FastAPI serves experimental inference from `ml/src/serving/app.py` and
+  `inference.py`, reusing the trained Model A and offline scoring rules.
+  `ml/src/serving/bundle.py` and `scorer.py` add frozen-bundle loading and
+  single-product scoring against the frozen corpus; wiring them into the
+  FastAPI app is still pending.
 - The backend has a verified PostgreSQL REST runtime; the frontend uses a same-origin cookie proxy.
 - See [the current scope amendment](../decisions/0004-shared-catalog-backend.md).
 
@@ -22,23 +24,19 @@
 
 ## `frontend/` - Huy (UI), Mai (web backend and database)
 
-- The contributor's later integration request supersedes the earlier disconnected
-  scope. Live `/user/*` and `/admin/*` use APIs; preview workspace pages stay
-  synthetic. `/preview` and `/preview/login` use real login; mock login lives at
-  the explicitly named `/preview/demo-login`.
-- `src/app/api/backend/`: server-side HTTP proxy; opaque session token stays in HttpOnly cookies.
-- `src/features/connected/`: real catalog, analyses, actions/audit and Admin management.
-- `src/components/live-*.tsx`, `src/lib/api-client.ts`, `use-live-session.ts` and
-  `src/types/api.ts`: live workspace/session composition, client and DTOs.
-- `src/components/`: reusable UI components; `layout/header.tsx` and
-  `layout/sidebar.tsx` are composed by `layout/app-shell.tsx`.
-- `src/features/admin/`: four Admin screen files: `overview.tsx`, `stores.tsx`,
-  `monitor.tsx` and `configuration.tsx`.
-- `src/features/user/`: four User screen files: `overview.tsx` (dashboard),
-  `product-list.tsx` (catalog), `evidence-panel.tsx` (analysis) and
-  `suggestions-view.tsx` (improvements). Keep reusable helpers in `components/`.
-- `src/lib/`: API client and generic helpers; keep database and model-service
-  integration code in server-only modules when the application is initialized.
+- `src/app/[role]/[page]/page.tsx`: maps URL slugs to User and Admin screens.
+- `src/app/api/backend/`: server-side HTTP proxy. Session cookies are HttpOnly.
+- `src/page/user/`: `overview.tsx`, `product.tsx`, `analysis.tsx` and
+  `suggestion.tsx` define the User screens. The route maps the singular file names
+  to the existing plural URLs for products and suggestions.
+- `src/page/admin/`: `overview.tsx`, `stores.tsx`, `accounts.tsx`,
+  `monitor.tsx` and `configuration.tsx` define the Admin screens.
+- `src/page/auth.tsx`: workspace session and role boundary. Backend guards
+  enforce role and data ownership independently.
+- `src/components/`: reusable UI. `layout/workspace-layout.tsx` renders
+  the shared page frame and receives page descriptions and controls as props.
+- `src/lib/`: API client, the generic workspace request hook and shared helpers.
+  Database and model-service integration belongs in server-only modules.
 - `src/types/`: shared TypeScript types.
 - `tests/`: web UI and web API tests.
 
@@ -54,11 +52,13 @@
 - `src/peers/`: comparable-product retrieval.
 - `src/models/`: baselines, training, prediction, and evaluation.
 - `src/scoring/`: status assignment, evidence, and recommendation rules.
-- `src/serving/`: freezes a trained model version together with the corpus state
-  it needs - retrieval index, baselines, taxonomy classifier, conformal bound -
-  and scores one product against it. Fits nothing at request time. This is the
-  library a FastAPI service would import; the service itself is still pending
-  and belongs to Mai per the stack decision.
+- `src/serving/`: `app.py` and `inference.py` are the experimental FastAPI
+  inference service. `bundle.py` and `scorer.py` freeze a trained model version
+  together with the corpus state it needs - retrieval index, baselines,
+  taxonomy classifier, conformal bound - and score one product against it,
+  fitting nothing at request time; the service does not use them yet.
+- `src/retrain/`: scheduled retraining job (training set A', gates, candidate packing) and the
+  GitHub Actions workflow template for the private model-asset repository.
 - `tests/`: deterministic tests for transformations and scoring.
 - `artifacts/`: generated models, vectorizers and the serving bundle; not
   committed. `reference_models.joblib` holds the estimators and the calibrated

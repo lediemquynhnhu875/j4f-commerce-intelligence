@@ -1,8 +1,16 @@
 # Implementation Plan: System Administration
 
+> Current ownership: [one User / one store](../store-ownership.md), implemented and verified on configured Neon. Earlier multi-store/shared-catalog assumptions are superseded.
+
+> Current release amendment: [connected workspace scope](../release-scope.md). Demo routes are removed. Admin product/category screens are retired; User catalog write/import and ownership work remain pending. Older preview/catalog milestones below are historical and do not define the current navigation.
+
 **Branch**: Current checkout retained; proposed `feature/system-admin` | **Date**: 2026-10-09 | **Spec**: [spec.md](spec.md)
 
 **Input**: `specs/007-system-admin/spec.md`
+
+## Current release implementation
+
+Production UI is in frontend/src/features/connected/, with allowed routes and menus in frontend/src/lib/workspace-pages.ts. Admin catalog screens are removed. Backend remains in backend/; historical planned frontend server paths below are not the current runtime. See ../release-scope.md.
 
 ## Summary
 
@@ -81,3 +89,46 @@ Follow the [UI-first sequencing decision](../../docs/decisions/0003-ui-preview-f
 Task numbers follow the corrected local execution order; phase headings add no
 implicit prerequisites. Framework setup and clearly labeled previews do not
 wait for real auth/database/model readiness. Real integration checks remain required.
+
+## Account state and aggregate-only administration amendment — 2026-11-13
+
+- Restrict Admin to account/store administration and system aggregates. GET
+  `/api/v1/admin/summary` returns counts, saved-result batches grouped by store
+  and run, and technical version identifiers. It excludes product identifiers,
+  names, prices, snapshots, evidence and suggestions.
+- Reject Admin access to customer product/category/analysis/action routes,
+  including aliases and mutations. Remove the Admin analysis-detail page. Admin
+  overview/monitor/configuration use aggregate/version data only.
+- Live inference jobs have not been implemented. Request/running counts are
+  nullable and shown as unavailable, while imported batches are labelled saved
+  results. Do not reinterpret saved-result counts as analysis requests.
+- Account suspension uses a custom confirmation popup and optimistic row state,
+  tracks pending IDs independently, rolls back on failure and applies the saved
+  account DTO on success. Other account controls remain usable.
+- Return `403 ACCOUNT_SUSPENDED` for a correct-password login to a suspended
+  account, including the transaction recheck. Wrong passwords retain 401.
+- Mount one popup provider for confirmations and runtime feedback across login,
+  workspace loading, account/catalog/work forms and logout failures.
+
+
+## Admin reads by page
+
+F007/T004, T007 and T009–T011 amendment on `remove_demo`. Load only the
+requested 50-row page for stores and accounts. Search and account state
+filters run before pagination. Store rows include the product count for
+that store. The same response carries unfiltered system totals for the
+stat cards. Overview, monitoring and configuration request separate views
+of the aggregate endpoint. Preserve explicit full Admin export and the
+existing account mutation and authorization paths.
+
+
+Store management supports optional ascending and descending product counts.
+Apply the selected order to matching stores before taking a 50-row page.
+Reset navigation to page one when the sort changes.
+
+
+## Admin reads of store statistics
+
+Read product counts from `store_stats` when listing and ranking stores.
+Index both product-count directions with store ID as the tie-breaker.
+Sum the stored product and analysis totals for the system metrics.

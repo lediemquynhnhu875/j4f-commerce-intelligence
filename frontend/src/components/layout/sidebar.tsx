@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import type { Role } from "@/lib/preview-fixtures";
+import type { Role, WorkspacePage } from "@/lib/workspace-pages";
 import { Navigation } from "../navigation";
 import { Badge, Icon, Logo } from "../ui";
 
@@ -10,7 +10,6 @@ export function Sidebar({
   open,
   onClose,
   onLogout,
-  live = false,
   pages,
   suggestionCount,
 }: {
@@ -19,27 +18,25 @@ export function Sidebar({
   open: boolean;
   onClose: () => void;
   onLogout: () => void;
-  live?: boolean;
-  pages?: { slug: string; label: string; icon: string }[];
+  pages: WorkspacePage[];
   suggestionCount?: number;
 }) {
   return (
     <>
       {open && (
         <button
+          type="button"
           className="sidebar-backdrop"
           aria-label="Đóng menu"
           onClick={onClose}
         />
       )}
       <aside className={`sidebar ${open ? "open" : ""}`}>
-        <Link
-          href={`${live ? "" : "/preview"}/${role}/overview`}
-          className="logo-link"
-        >
+        <Link href={`/${role}/overview`} className="logo-link">
           <Logo />
         </Link>
         <button
+          type="button"
           className="mobile-close icon-button"
           aria-label="Đóng menu"
           onClick={onClose}
@@ -48,8 +45,8 @@ export function Sidebar({
         </button>
         {role === "admin" && (
           <div className="workspace-tag">
-            <Icon name="shield" size={16} /> Hạ tầng DSS Phân tích{" "}
-            <Badge>{live ? "ADMIN" : "DEMO"}</Badge>
+            <Icon name="shield" size={16} /> Quản trị hệ thống{" "}
+            <Badge>ADMIN</Badge>
           </div>
         )}
         <Navigation
@@ -57,17 +54,11 @@ export function Sidebar({
           current={page}
           onNavigate={onClose}
           pages={pages}
-          basePath={live ? "" : "/preview"}
           suggestionCount={suggestionCount}
         />
         <div className="sidebar-bottom">
-          <div className="baseline">
-            <i className="dot" /> {live ? "Dữ liệu phân tích" : "DSS Baseline"}{" "}
-            <span>{live ? "Đã lưu" : "v2.4 Preview"}</span>
-          </div>
-          <button className="logout-button" onClick={onLogout}>
-            <Icon name="logout" size={17} />{" "}
-            {live ? "Đăng xuất" : "Đăng xuất demo"}
+          <button type="button" className="logout-button" onClick={onLogout}>
+            <Icon name="logout" size={17} /> Đăng xuất
           </button>
         </div>
       </aside>

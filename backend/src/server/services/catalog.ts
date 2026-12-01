@@ -2,6 +2,8 @@ import { pool, transaction } from "../db";
 import { ApiError, missing } from "../errors";
 import { type Account, accountFields, accountDto, hashPassword } from "../auth";
 
+import { productScope, ownStore } from "./stores";
+
 type Table = "products" | "categories" | "users";
 export async function insert(
   client: Pick<import("pg").PoolClient, "query">,
@@ -12,7 +14,7 @@ export async function insert(
   const fields = Object.keys(data);
   const result = await client.query(
     `INSERT INTO ${table} (${fields.join(",")}) VALUES (${fields.map((_, i) => `$${i + 1}`).join(",")}) RETURNING *`,
-    Object.values(data),
+    Object.entries(data).map(([field, value]) => field === "image_urls" && Array.isArray(value) ? JSON.stringify(value) : value),
   );
   return result.rows[0];
 }
@@ -23,9 +25,10 @@ export async function update(
   data: Record<string, unknown>,
 ) {
   const fields = Object.keys(data);
+  const activeProduct = table === "products" ? " AND archived_at IS NULL" : "";
   const result = await client.query(
-    `UPDATE ${table} SET ${fields.map((f, i) => `${f}=$${i + 2}`).join(",")},updated_at=now() WHERE id=$1 RETURNING *`,
-    [recordId, ...Object.values(data)],
+    `UPDATE ${table} SET ${fields.map((f, i) => `${f}=$${i + 2}`).join(",")},updated_at=now() WHERE id=$1${activeProduct} RETURNING *`,
+    [recordId, ...Object.entries(data).map(([field, value]) => field === "image_urls" && Array.isArray(value) ? JSON.stringify(value) : value)],
   );
   if (!result.rows[0]) missing();
   return result.rows[0];
@@ -38,33 +41,37 @@ export async function getRecord(table: Table, recordId: string) {
   if (!rows[0]) missing();
   return table === "users" ? accountDto(rows[0]) : rows[0];
 }
-export async function listRecords(
-  table: Table,
+export async function listAccounts(
   page: number,
   limit: number,
-  search?: string,
+  search: string,
+  active: boolean | null,
 ) {
-  const filter = search && table === "products" ? "WHERE name ILIKE $3" : "";
-  const args: unknown[] = [limit, (page - 1) * limit];
-  if (filter) args.push(`%${search}%`);
-  const result = await pool().query(
-    `SELECT ${table === "users" ? accountFields : "*"} FROM ${table} ${filter} ORDER BY id LIMIT $1 OFFSET $2`,
-    args,
-  );
-  const count = await pool().query(
-    `SELECT count(*)::int AS total FROM ${table} ${filter.replace("$3", "$1")}`,
-    filter ? [args[2]] : [],
+  const filter = `($1='' OR strpos(lower(full_name), lower($1)) > 0 OR
+      strpos(lower(email), lower($1)) > 0)
+    AND ($2::boolean IS NULL OR is_active=$2)`;
+  const { rows: [result] } = await pool().query(
+    `WITH matched AS MATERIALIZED (
+      SELECT ${accountFields} FROM users WHERE ${filter}
+    ), current_page AS (
+      SELECT * FROM matched ORDER BY id LIMIT $3 OFFSET $4
+    )
+    SELECT coalesce((SELECT jsonb_agg(to_jsonb(u) || jsonb_build_object('id', u.id::text)
+      ORDER BY u.id) FROM current_page u), '[]'::jsonb) AS data,
+      (SELECT count(*)::int FROM matched) AS total`,
+    [search, active, limit, (page - 1) * limit],
   );
   return {
-    data: table === "users" ? result.rows.map(accountDto) : result.rows,
-    pagination: { page, limit, total: count.rows[0].total },
+    data: result.data.map(accountDto),
+    pagination: { page, limit, total: result.total },
   };
 }
 export async function createProduct(
   data: Record<string, unknown>,
   actor: Account,
 ) {
-  return insert(pool(), "products", { ...data, imported_by: actor.id });
+  const store = await ownStore(actor);
+  return insert(pool(), "products", { ...data, imported_by: actor.id, store_id: store.id });
 }
 export async function createCategory(data: Record<string, unknown>) {
   return insert(pool(), "categories", data);
@@ -76,13 +83,24 @@ export async function patchCategory(
   const fields = Object.keys(data);
   const result = await pool().query(
     `UPDATE categories SET ${fields.map((f, i) => `${f}=$${i + 2}`).join(",")} WHERE id=$1 RETURNING *`,
-    [recordId, ...Object.values(data)],
+    [recordId, ...Object.entries(data).map(([field, value]) => field === "image_urls" && Array.isArray(value) ? JSON.stringify(value) : value)],
   );
   if (!result.rows[0]) missing();
   return result.rows[0];
 }
+export async function archiveProduct(actor: Account, recordId: string) {
+  const { rows } = await pool().query(
+    `UPDATE products p SET archived_at=coalesce(p.archived_at,now()),
+      updated_at=CASE WHEN p.archived_at IS NULL THEN now() ELSE p.updated_at END
+     WHERE p.id=$2 AND ${productScope(actor, "p")} RETURNING p.id`,
+    [actor.id, recordId],
+  );
+  if (!rows[0]) missing();
+  return { id: recordId, deleted: true };
+}
+
 export async function deleteRecord(
-  table: "products" | "categories",
+  table: "categories",
   recordId: string,
 ) {
   const result = await pool().query(
@@ -156,20 +174,26 @@ export interface ProductFilters {
   maxPrice?: number;
   minSold?: number;
   minRating?: number;
+  archivedOnly?: boolean;
 }
 
-export async function listProducts(
-  page: number,
-  limit: number,
-  filters: ProductFilters = {},
-) {
-  const conditions: string[] = [];
-  const args: unknown[] = [limit, (page - 1) * limit];
-  let idx = 3;
+function productFilters(filters: ProductFilters, actor: Account, catalogSearch = false) {
+  const conditions = [
+    "$1::bigint IS NOT NULL",
+    productScope(actor),
+    filters.archivedOnly ? "archived_at IS NOT NULL" : "archived_at IS NULL",
+  ];
+  const args: unknown[] = [actor.id];
+  let idx = 2;
 
   if (filters.search) {
-    conditions.push(`(name ILIKE $${idx} OR brand ILIKE $${idx})`);
-    args.push(`%${filters.search}%`);
+    conditions.push(catalogSearch
+      ? `strpos(lower(name || ' ' || id::text || ' ' ||
+          CASE WHEN coalesce(nullif(trim(source_product_id), ''), id::text) ~* '^SP-'
+            THEN trim(source_product_id) ELSE 'SP-' || coalesce(nullif(trim(source_product_id), ''), id::text)
+          END), lower($${idx})) > 0`
+      : `(name ILIKE $${idx} OR brand ILIKE $${idx})`);
+    args.push(catalogSearch ? filters.search : `%${filters.search}%`);
     idx++;
   }
   if (filters.categoryId) {
@@ -198,27 +222,84 @@ export async function listProducts(
     idx++;
   }
 
-  const whereClause = conditions.length
-    ? `WHERE ${conditions.join(" AND ")}`
-    : "";
+  return { where: conditions.join(" AND "), args, idx };
+}
 
+export async function listProducts(page: number, limit: number, filters: ProductFilters, actor: Account) {
+  const { where, args, idx } = productFilters(filters, actor);
+  const whereClause = `WHERE ${where}`;
   const result = await pool().query(
-    `SELECT * FROM products ${whereClause} ORDER BY id LIMIT $1 OFFSET $2`,
-    args,
+    `SELECT * FROM products ${whereClause} ORDER BY id LIMIT $${idx} OFFSET $${idx+1}`,
+    [...args,limit,(page-1)*limit],
   );
 
-  // Query đếm tổng số bản ghi phù hợp để phân trang
-  const countArgs = args.slice(2);
-  const countWhere = conditions.length
-    ? `WHERE ${conditions.map((cond, i) => cond.replace(/\$\d+/, `$${i + 1}`)).join(" AND ")}`
-    : "";
   const count = await pool().query(
-    `SELECT count(*)::int AS total FROM products ${countWhere}`,
-    countArgs,
+    `SELECT count(*)::int AS total FROM products ${whereClause}`,
+    args,
   );
 
   return {
     data: result.rows,
     pagination: { page, limit, total: count.rows[0].total },
   };
+}
+
+export async function listStoreCategories(actor:Account,page:number,limit:number) {
+  const filter=actor.role === "admin" ? "$1::bigint IS NOT NULL" : `EXISTS (SELECT 1 FROM products p WHERE p.category_id=c.id AND ${productScope(actor,"p")})`;
+  const rows=await pool().query(`SELECT c.* FROM categories c WHERE ${filter} ORDER BY c.id LIMIT $2 OFFSET $3`,[actor.id,limit,(page-1)*limit]);
+  const count=await pool().query(`SELECT count(*)::int AS total FROM categories c WHERE ${filter}`,[actor.id]);
+  return {data:rows.rows,pagination:{page,limit,total:count.rows[0].total}};
+}
+
+export async function listCatalog(
+  page: number,
+  limit: number,
+  filters: ProductFilters & { status?: string; sort?: "price" | "sales"; concludedOnly: boolean },
+  actor: Account,
+) {
+  const { where, args } = productFilters(filters, actor, true);
+  args.push(filters.status ?? null, filters.concludedOnly, limit, (page - 1) * limit);
+  const statusArg = args.length - 3, concludedArg = args.length - 2;
+  const order = filters.sort === "price" ? "price ASC NULLS LAST, id"
+    : filters.sort === "sales" ? "quantity_sold DESC NULLS LAST, id"
+      : "concluded DESC, id";
+  const { rows } = await pool().query(
+    `WITH scoped AS (
+      SELECT id, price, quantity_sold FROM products WHERE ${where}
+    ), latest AS MATERIALIZED (
+      SELECT p.*, a.id AS analysis_id, a.status AS latest_status, a.product_type,
+        coalesce(a.status <> 'insufficient_data', false) AS concluded
+      FROM scoped p LEFT JOIN LATERAL (
+        SELECT id, status, product_type FROM product_analyses
+        WHERE product_id=p.id ORDER BY analyzed_at DESC, id DESC LIMIT 1
+      ) a ON true
+    ), matched AS MATERIALIZED (
+      SELECT * FROM latest WHERE
+        ($${statusArg}::text IS NULL OR coalesce(latest_status, 'no_analysis')=$${statusArg})
+        AND (NOT $${concludedArg}::boolean OR concluded)
+    ), page_rows AS (
+      SELECT *, row_number() OVER (ORDER BY ${order}) AS position FROM (
+        SELECT * FROM matched ORDER BY ${order} LIMIT $${args.length - 1} OFFSET $${args.length}
+      ) window_rows
+    )
+    SELECT
+      coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'id',p.id::text,'store_id',p.store_id::text,'name',p.name,
+        'category_id',p.category_id::text,'price',p.price::text,'currency',p.currency,
+        'source_product_id',p.source_product_id,'thumbnail_url',p.thumbnail_url,
+        'quantity_sold',p.quantity_sold::text,'rating_average',p.rating_average::text,
+        'review_count',p.review_count,'latest_status',m.latest_status,
+        'product_type',m.product_type,'action_titles',w.titles
+      ) ORDER BY m.position)
+      FROM page_rows m JOIN products p ON p.id=m.id
+      CROSS JOIN LATERAL (
+        SELECT coalesce(array_agg(title ORDER BY id), ARRAY[]::text[]) AS titles
+        FROM improvement_actions WHERE analysis_id=m.analysis_id
+      ) w), '[]'::jsonb) AS data,
+      (SELECT count(*)::int FROM matched) AS total,
+      (SELECT count(*)::int FROM latest WHERE NOT concluded) AS undecided_count`,
+    args,
+  );
+  const row = rows[0];
+  return { data: row.data, pagination: { page, limit, total: row.total }, undecided_count: row.undecided_count };
 }
