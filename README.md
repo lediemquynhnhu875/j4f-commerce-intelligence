@@ -30,7 +30,7 @@
 
 | Vai trò | Thành viên | Phụ trách |
 | --- | --- | --- |
-| **Product · QA · Demo** | Nhung | Sản phẩm, kiểm thử, đánh giá thủ công, báo cáo và demo |
+| **Product · QA · Demo** | Trần Thị Hoàng Nhung | Sản phẩm, kiểm thử, đánh giá thủ công, báo cáo và demo |
 | **Data Science · ML** | Lê Diễm Quỳnh Như | Taxonomy, nhóm đối chiếu, mô hình mức bán tham chiếu, trạng thái |
 | **Data · Backend** | Từ Lý Mai | Làm sạch dữ liệu, PostgreSQL/Neon, web API, tích hợp FastAPI |
 | **Frontend · UX** | Nguyễn Hữu Huy | Giao diện Next.js, trải nghiệm User và Admin |

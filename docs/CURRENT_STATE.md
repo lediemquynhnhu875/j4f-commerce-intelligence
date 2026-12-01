@@ -6,9 +6,10 @@ Updated: 2026-12-02 (Asia/Saigon).
 
 Requested by user on `docs/repo-restructure` (uncommitted). Swapped Như and
 Nhung across project ownership documents so Lê Diễm Quỳnh Như owns **Data
-Science · ML** (`ml/`, `data/` with Mai, model integration with Mai) and Nhung
-owns **Product · QA · Demo** (`docs/`, product scope, QA, human evaluation,
-reports, and demo). Also added the team's live Vercel web app link
+Science · ML** (`ml/`, `data/` with Mai, model integration with Mai) and Trần
+Thị Hoàng Nhung owns **Product · QA · Demo** (`docs/`, product scope, QA, human
+evaluation, reports, and demo), updated Nhung's full name in `README.md`, and
+added the team's live Vercel web app link
 (`https://j4f-commerce-intelligence.vercel.app/`) to the top of `README.md`.
 
 - Files changed: `README.md`, `AGENTS.md`,
