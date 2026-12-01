@@ -88,4 +88,4 @@ existing256-product stats, version conflicts and broader permission tests. Then
 review source-seller/store mapping, storage capacity, full import dry-run and real
 Neon latency. No full import or live Python inference is enabled. Media acquisition,
 peer-detail resolution, Admin model/import monitor, deployment and local restore
-acceptance remain outside this scoped change. See README_WORKSPACE_PAGINATION.md.
+acceptance remain outside this scoped change. See [the release note](../release-notes/workspace-pagination.md).
