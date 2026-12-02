@@ -271,6 +271,7 @@ function SuggestionList({
         <div className="suggestion-product">
           <ProductIdentity
             name={action.product.name}
+            href={`/user/analysis?analysis=${action.analysis_id}`}
             image={action.product.thumbnail_url}
           />
         </div>

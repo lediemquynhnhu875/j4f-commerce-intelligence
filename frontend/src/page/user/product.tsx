@@ -450,46 +450,44 @@ function Catalog({
             {current && `${total.toLocaleString("vi-VN")} sản phẩm`}
           </span>
         </div>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>
-                  <input
-                    type="checkbox"
-                    aria-label="Chọn trang sản phẩm"
-                    checked={
-                      visible.length > 0 &&
-                      visible.every((row) => selected.includes(row.id))
-                    }
-                    onChange={(event) =>
-                      setSelected(
-                        event.currentTarget.checked
-                          ? [
-                              ...new Set([
-                                ...selected,
-                                ...visible.map((row) => row.id),
-                              ]),
-                            ]
-                          : selected.filter(
-                              (id) => !visible.some((row) => row.id === id),
-                            ),
-                      )
-                    }
-                  />
-                </th>
-                <th>SẢN PHẨM</th>
-                <th>DANH MỤC</th>
-                <th>GIÁ</th>
-                <th>SỐ BÁN</th>
-                <th>ĐÁNH GIÁ</th>
-                <th>TRẠNG THÁI</th>
-                <th>ĐỀ XUẤT</th>
-                <th>THAO TÁC</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((product) => (
+        <table className="catalog-list" aria-label="Danh sách sản phẩm">
+          <thead>
+            <tr>
+              <th scope="col">
+                <input
+                  type="checkbox"
+                  aria-label="Chọn trang sản phẩm"
+                  checked={
+                    visible.length > 0 &&
+                    visible.every((row) => selected.includes(row.id))
+                  }
+                  onChange={(event) =>
+                    setSelected(
+                      event.currentTarget.checked
+                        ? [
+                            ...new Set([
+                              ...selected,
+                              ...visible.map((row) => row.id),
+                            ]),
+                          ]
+                        : selected.filter(
+                            (id) => !visible.some((row) => row.id === id),
+                          ),
+                    )
+                  }
+                />
+              </th>
+              <th scope="col">Sản phẩm và thông số</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((product) => {
+              const categoryName = categories.find(
+                (row) => row.id === product.category_id,
+              )?.name;
+              const actions = product.action_titles;
+              const analysisUrl = `/user/analysis?product=${product.id}`;
+              return (
                 <tr key={product.id}>
                   <td>
                     <input
@@ -509,91 +507,80 @@ function Catalog({
                     <ProductIdentity
                       name={product.name}
                       image={product.thumbnail_url}
+                      imageSize={176}
+                      href={analysisUrl}
                       detail={
-                        product.product_type ??
-                        categories.find((row) => row.id === product.category_id)
-                          ?.name
+                        product.product_type ?? categoryName ?? "Chưa phân loại"
                       }
                       code={productCode(product)}
-                    />
-                  </td>
-                  <td>
-                    {categories.find((row) => row.id === product.category_id)
-                      ?.name ?? "Chưa phân loại"}
-                  </td>
-                  <td>{price(product.price, product.currency)}</td>
-                  <td>{display(product.quantity_sold)}</td>
-                  <td>
-                    <span className="rating">
-                      <Icon name="star" size={14} />
-                      {display(product.rating_average)} (
-                      {display(product.review_count)})
-                    </span>
-                  </td>
-                  <td>
-                    <StatusBadge status={product.latest_status ?? undefined}>
-                      {analysisLabels[product.latest_status ?? ""] ??
-                        "Chưa được phân tích"}
-                    </StatusBadge>
-                  </td>
-                  <td>
-                    {(() => {
-                      const actions = product.action_titles;
-                      if (!actions.length)
-                        return <span className="muted">—</span>;
-                      return (
-                        <Link
-                          href={`/user/analysis?product=${product.id}`}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "4px",
-                            padding: "3px 8px",
-                            borderRadius: "12px",
-                            fontSize: "14px",
-                            background: "rgba(51, 156, 255, 0.12)",
-                            color: "#0066cc",
-                            fontWeight: 500,
-                            textDecoration: "none",
-                          }}
-                          title={actions.join("\n")}
-                        >
-                          <Icon name="sparkles" size={13} />
-                          {actions.length === 1
-                            ? actions[0]
-                            : `${actions.length} đề xuất`}
-                        </Link>
-                      );
-                    })()}
-                  </td>
-                  <td>
-                    <div className="catalog-row-actions">
-                      <Link
-                        className="button subtle small"
-                        href={`/user/analysis?product=${product.id}`}
-                      >
-                        Xem
-                      </Link>
-                      {!archivedOnly && (
-                        <>
-                          <button
-                            type="button"
-                            className="button subtle small"
-                            aria-label={`Sửa ${product.name}`}
-                            onClick={() => setEditingProductId(product.id)}
-                          >
-                            Sửa
-                          </button>
-                          <ArchiveProductButton product={product} onArchived={onArchived} />
-                        </>
+                    >
+                      <dl className="product-metrics">
+                        <div>
+                          <dt>Giá</dt>
+                          <dd className="product-price">
+                            {price(product.price, product.currency)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Số bán</dt>
+                          <dd>{display(product.quantity_sold)}</dd>
+                        </div>
+                        <div>
+                          <dt>Đánh giá</dt>
+                          <dd>
+                            <Icon name="star" size={16} />
+                            {display(product.rating_average)} ({display(product.review_count)})
+                          </dd>
+                        </div>
+                      </dl>
+                      {categoryName && product.product_type && categoryName !== product.product_type && (
+                        <p className="catalog-category">Danh mục · {categoryName}</p>
                       )}
-                    </div>
+                      <div className="catalog-product-status">
+                        <StatusBadge status={product.latest_status ?? undefined}>
+                          {analysisLabels[product.latest_status ?? ""] ??
+                            "Chưa được phân tích"}
+                        </StatusBadge>
+                        {actions.length > 0 && (
+                          <Link
+                            className="catalog-suggestion"
+                            href={analysisUrl}
+                            title={actions.join("\n")}
+                          >
+                            <Icon name="sparkles" size={15} />
+                            {actions.length === 1 ? actions[0] : `${actions.length} đề xuất`}
+                          </Link>
+                        )}
+                      </div>
+                      <div className="catalog-row-actions">
+                        <Link
+                          className="button subtle small"
+                          href={analysisUrl}
+                          title="Xem phân tích"
+                        >
+                          Xem
+                        </Link>
+                        {!archivedOnly && (
+                          <>
+                            <button
+                              type="button"
+                              className="button subtle small"
+                              aria-label={`Sửa ${product.name}`}
+                              onClick={() => setEditingProductId(product.id)}
+                            >
+                              Sửa
+                            </button>
+                            <ArchiveProductButton product={product} onArchived={onArchived} />
+                          </>
+                        )}
+                      </div>
+                    </ProductIdentity>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              );
+            })}
+          </tbody>
+        </table>
         {!current && !error && <p role="status">Đang tải sản phẩm…</p>}
         {current && !visible.length && (
           archivedOnly ? <Empty title="Không có sản phẩm đã lưu trữ" /> :

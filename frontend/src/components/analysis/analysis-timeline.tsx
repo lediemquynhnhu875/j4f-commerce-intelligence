@@ -138,19 +138,19 @@ function SalesChart({
   const hasSales = sales.some((value) => value !== null);
   const hasMissingSales = sales.includes(null);
   const maximum = Math.max(1, ...sales.filter((value) => value !== null));
-  const left = Math.max(60, 38 + quantity(maximum).length * 7);
+  const left = Math.max(60, 40 + quantity(maximum).length * 9);
   const width = Math.max(
     280,
     availableWidth,
     left + 168,
     chronological.length * 32,
   );
-  const right = width - 16;
+  const right = width - 20;
   const top = 24;
-  const bottom = 176;
-  const missingY = 203;
-  const datesY = hasMissingSales ? 230 : 202;
-  const height = datesY + 39;
+  const bottom = 208;
+  const missingY = 234;
+  const datesY = hasMissingSales ? 263 : 236;
+  const height = datesY + 40;
   const points = chronological.map((version, index) => {
     const time = Date.parse(version.analyzed_at);
     const sold = sales[index];
@@ -173,12 +173,12 @@ function SalesChart({
       : [...new Set([0, Math.floor(maximum / 2), maximum])]
     : [];
   const numberOfDays = (end - start) / dayMs;
-  const tickCapacity = Math.min(5, Math.floor((right - left) / 100) + 1);
+  const tickCapacity = Math.min(5, Math.floor((right - left) / 145) + 1);
   const tickCount = singleDay
     ? tickCapacity
     : Math.min(tickCapacity, numberOfDays);
   const tickTimes = Array.from({ length: tickCount }, (_, index) => {
-    const fraction = index / (tickCount - 1);
+    const fraction = tickCount > 1 ? index / (tickCount - 1) : 0;
     if (singleDay) return start + (last - start) * fraction;
     return start + Math.round((numberOfDays - 1) * fraction) * dayMs;
   });
@@ -195,7 +195,7 @@ function SalesChart({
             return (
               <g key={value}>
                 <line x1={left} x2={right} y1={y} y2={y} />
-                <text x={left - 12} y={y + 4} textAnchor="end">
+                <text x={left - 12} y={y + 5} textAnchor="end">
                   {quantity(value)}
                 </text>
               </g>
@@ -231,7 +231,7 @@ function SalesChart({
             <text
               key={time}
               x={
-                index === tickTimes.length - 1
+                index > 0 && index === tickTimes.length - 1
                   ? right
                   : left + (right - left) * xRatio(time)
               }
@@ -264,7 +264,6 @@ function SalesChart({
               style={{ left: x, top: y ?? missingY }}
               aria-pressed={version.id === currentId}
               aria-label={`Xem mốc ${date}, ${salesLabel}`}
-              title={`${date} · ${salesLabel}`}
               onClick={() => onSelect(version.id)}
             />
           );
@@ -292,6 +291,10 @@ export function AnalysisTimeline({
   onSelect: (id: string) => void;
   onRangeChange: () => void;
 }) {
+  const selectedIndex = rows.findIndex((row) => row.id === currentId);
+  const selected = rows[selectedIndex];
+  const older = selected && rows[selectedIndex + 1];
+  const newer = selected && rows[selectedIndex - 1];
   return (
     <Panel
       title="Số lượng bán ra theo thời gian"
@@ -338,7 +341,29 @@ export function AnalysisTimeline({
       </div>
       {rows.length > 0 && (
         <>
-          <strong>{rows.length} mốc phân tích</strong>
+          <div className="analysis-timeline-toolbar">
+            <strong>{rows.length} mốc phân tích</strong>
+            {rows.length > 1 && (
+              <div role="group" aria-label="Điều hướng mốc phân tích">
+                <button
+                  type="button"
+                  className="button subtle small"
+                  disabled={!older}
+                  onClick={() => older && onSelect(older.id)}
+                >
+                  ← Mốc trước
+                </button>
+                <button
+                  type="button"
+                  className="button subtle small"
+                  disabled={!newer}
+                  onClick={() => newer && onSelect(newer.id)}
+                >
+                  Mốc sau →
+                </button>
+              </div>
+            )}
+          </div>
           <SalesChart
             versions={rows}
             start={range.start}
@@ -347,10 +372,23 @@ export function AnalysisTimeline({
             onSelect={onSelect}
           />
           <p className="analysis-timeline-hint">
-            {rows.length === 1
-              ? "Khoảng ngày này có một mốc phân tích."
-              : "Chọn một điểm để xem bằng chứng của lần phân tích đó bên dưới."}
+            Bấm vào điểm trên biểu đồ để xem số bán và cập nhật bằng chứng bên dưới.
           </p>
+          <div className="analysis-timeline-selection" role="status">
+            {selected && (
+              <>
+                <strong>Mốc đang xem</strong>
+                <time dateTime={selected.analyzed_at}>
+                  {analysisTime.format(new Date(selected.analyzed_at))}
+                </time>
+                <span>
+                  {selected.quantity_sold == null || selected.quantity_sold === ""
+                    ? "Chưa có số bán"
+                    : `Số bán: ${quantity(selected.quantity_sold)}`}
+                </span>
+              </>
+            )}
+          </div>
         </>
       )}
     </Panel>

@@ -295,6 +295,7 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
                       <td>
                         <ProductIdentity
                           name={row.name}
+                          href={`/user/analysis?product=${row.id}&analysis=${row.analysis_id}`}
                           image={row.thumbnail_url}
                           detail={row.classification ?? "Chưa phân loại"}
                           code={productCode(row)}

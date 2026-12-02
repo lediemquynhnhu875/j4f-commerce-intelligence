@@ -2,6 +2,104 @@
 
 Updated: 2026-12-02 (Asia/Saigon).
 
+## Product Analysis Loading State - 2026-12-02
+
+Fixed a seller UI flash when switching products. The analysis request uses
+the requested product ID, and the UI retains a previous product only when
+the lookup still identifies that product while date-range data reloads.
+A delayed-response browser test checks that the old product and diagnosis
+are absent while the next product is loading.
+
+## Product Links Across the Seller Workspace - 2026-12-02
+
+Requested by Nhung before push. Product names and thumbnails in the overview
+review table and suggestion list/Kanban open product analysis. Product
+notification titles open their existing analysis targets. The overview link
+preserves the analysis ID of the reviewed row.
+
+Production build and three focused Chromium checks passed, including direct
+navigation from the overview table and suggestions.
+
+## Back to Top and Readable Secondary Text - 2026-12-02
+
+Requested by Nhung. The workspace shows a back-to-top control after scrolling.
+The lower-right control is a compact arrow button with an accessible label.
+It supports keyboard focus and respects reduced-motion preferences. Seller
+secondary text uses a neutral slate gray, with a darker gray for evidence.
+
+## Product Detail Navigation - 2026-12-02
+
+Requested by Nhung. Product analysis has a direct return link to the product
+catalog. Saved analysis points can now be navigated with previous and next
+buttons in the active date range. The chart and evidence continue to follow
+the selected point. Bundled with the pending sidebar review.
+
+## Seller Sidebar Labels - 2026-12-02
+
+Requested by Nhung. The seller sidebar uses a 272 px rail on desktop and
+a viewport-bounded drawer on mobile. Navigation labels stay on one line
+and the desktop content offset matches the rail width.
+
+## Original Font Sizes - 2026-12-02
+
+Requested by Nhung. Restored the original font sizes in the seller workspace
+and login, with original catalog and analysis product title sizes applied
+to the new layouts. Responsive layout and product and chart links remain
+available for local review.
+
+## Responsive Typography Review - 2026-12-02
+
+Requested by Nhung using the UIT portal screenshots as a reference for
+typography hierarchy and density. Seller UI now uses 15–17 px for metadata,
+controls and reading text, 22 px for catalog names and section headings,
+and fluid 28–36 px page headings. Catalog photos fit beside details on
+tablet and desktop and stack on narrow screens. Sellens uses its own palette
+and existing account and product workflows.
+
+Verified with a clean production build and six Chromium release checks.
+Catalog layout was checked at 320, 390, 768 and 1440 px. Deployment is pending
+local review.
+
+## Large-text Product UI Review - 2026-12-02
+
+Requested by Nhung for local review. Seller content and chart labels are 32 px,
+desktop catalog titles are 44 px, and catalog photos can reach 240 px. Narrow
+layouts stack the image and product details. Both catalog entry links open
+the selected product's existing analysis screen.
+
+Production build and five focused Chromium checks passed, including a desktop
+check of the title size, image link dimensions and both navigation targets.
+Deployment is pending review.
+
+## Product UI Review Follow-up - 2026-12-02
+
+F002 and F005 presentation update requested by Nhung after local review.
+Increased font sizes across the User workspace, linked catalog photos and
+names to the existing product analysis page, and replaced native chart hover
+text with a persistent selected-point summary. The chart point still selects
+the matching saved evidence and works with keyboard activation.
+
+Production build, TypeScript, targeted ESLint, and five focused Chromium
+release tests passed. Local review is pending before deployment.
+
+## F002 Catalog and F005 Product Summary Layout - 2026-12-02
+
+Local UI review requested by Nhung on `feature/frontend-product-layout`,
+based on `origin/main` at `0ef2a5b`. Frontend ownership stays with Huy.
+The catalog displays a larger product image beside the product information,
+with labeled price, sales, ratings, status, suggestions, and row actions.
+The analysis summary uses the same visual hierarchy and stacks on narrow screens.
+Historical results use their saved snapshot values.
+
+- Files: product identity component, User Products and Analysis screens, and
+  their scoped styles in `frontend/src/app/globals.css`.
+- Verification: frontend production build, TypeScript and targeted ESLint passed.
+  A Chromium fixture exercise checked the product layouts at 1440 px and 390 px,
+  including navigation to analysis and fallback for a broken image. The release
+  suite passed 29 of 31 cases. The two failures in Suggestions and User Overview
+  reproduced on unmodified `0ef2a5b`.
+- Pending: contributor review on local storefront data and approval before deployment.
+
 ## Team Role Swap (Như ↔ Nhung) and README Live App Link - 2026-12-02
 
 Requested by user on `docs/repo-restructure` (uncommitted). Swapped Như and

@@ -128,6 +128,17 @@ test("product page size and status choices match the current ML statuses", async
   });
   await page.goto("/user/products");
   await expect(page.locator("tbody tr")).toHaveCount(20);
+  const row = page.locator("tbody tr").first();
+  const name = row.getByRole("link", { name: "Product 1", exact: true });
+  const photo = row.getByRole("link", { name: "Xem chi tiết Product 1", exact: true });
+  await expect(name).toHaveCSS("font-size", "14px");
+  expect((await photo.boundingBox())!.width).toBeGreaterThanOrEqual(160);
+  await photo.click();
+  await expect(page).toHaveURL(/\/user\/analysis\?product=1$/);
+  await page.goto("/user/products");
+  await name.click();
+  await expect(page).toHaveURL(/\/user\/analysis\?product=1$/);
+  await page.goto("/user/products");
   await page
     .getByLabel("Số sản phẩm mỗi trang", { exact: true })
     .selectOption("10");
@@ -135,6 +146,27 @@ test("product page size and status choices match the current ML statuses", async
   await expect(
     page.getByLabel("Trạng thái phân tích").locator("option"),
   ).toHaveCount(8);
+  const backToTop = page.getByRole("button", { name: "Lên đầu trang" });
+  await expect(backToTop).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => window.scrollTo(0, 800));
+  await expect(backToTop).toBeVisible();
+  await backToTop.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(backToTop).toHaveCount(0);
+  for (const width of [768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(name).toBeVisible();
+    const fitsViewport = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+    expect(fitsViewport, `catalog fits at ${width}px`).toBe(true);
+    const nameBox = (await name.boundingBox())!;
+    const photoBox = (await photo.boundingBox())!;
+    if (width <= 600) expect(nameBox.y).toBeGreaterThanOrEqual(photoBox.y + photoBox.height);
+    else expect(nameBox.x).toBeGreaterThan(photoBox.x);
+  }
+
 });
 
 test("a broken replacement file clears the valid import preview", async ({
@@ -761,7 +793,16 @@ test("redesigned user pages render 3-KPI overview, catalog quick pills and bulk 
               },
             },
             categories: [],
-            priority: [],
+            priority: [{
+              id: "1",
+              analysis_id: "101",
+              name: "Áo khoác kaki",
+              status: "positive_feedback_low_sales",
+              thumbnail_url: null,
+              observed_sold: 4,
+              reference_sold: 8,
+              sales_gap: -4,
+            }],
             suggestions: [],
           },
         },
@@ -909,6 +950,8 @@ test("redesigned user pages render 3-KPI overview, catalog quick pills and bulk 
   await page.goto("/user/overview");
   await expect(page.locator(".stats-grid.three .stat")).toHaveCount(3);
   await expect(page.getByText("Sản phẩm đang bán tốt")).toBeVisible();
+  await page.getByRole("link", { name: "Áo khoác kaki", exact: true }).click();
+  await expect(page).toHaveURL(/\/user\/analysis\?product=1&analysis=101$/);
 
   await page.goto("/user/products");
   await expect(page.getByRole("tab", { name: "Tiềm năng chưa khai thác" })).toBeVisible();
@@ -928,6 +971,8 @@ test("redesigned user pages render 3-KPI overview, catalog quick pills and bulk 
   await page.goto("/user/suggestions");
   await page.getByRole("button", { name: "Kanban", exact: true }).click();
   await expect(page.locator(".kanban.kanban-three .kanban-column")).toHaveCount(3);
+  await page.getByRole("link", { name: "Áo khoác kaki", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/user\/analysis\?analysis=101$/);
 });
 
 test("login supports Google quick sign-in, Google prefill registration with 6-digit OTP, and forgot password OTP reset", async ({
