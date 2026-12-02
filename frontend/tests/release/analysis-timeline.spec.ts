@@ -93,6 +93,42 @@ async function openAnalysis(
   return requested;
 }
 
+test("switching products hides the old product while the next request is pending", async ({ page }) => {
+  const requested = await openAnalysis(page, [older, newest]);
+  await expect(page.getByText(product.name, { exact: true })).toBeVisible();
+  let release!: () => void;
+  const responseGate = new Promise<void>((resolve) => { release = resolve; });
+  const backpack = { ...product, id: "296", name: "Balo du lịch" };
+  await page.route(
+    (url) => url.pathname.endsWith("/analysis-workspace") &&
+      url.searchParams.get("product_id") === backpack.id,
+    async (route) => {
+      await responseGate;
+      await route.fulfill({ json: {
+        data: { product: backpack, has_analysis: false, timeline: [], latest: null },
+      } });
+    },
+  );
+
+  const request = page.waitForRequest((req) => {
+    const url = new URL(req.url());
+    return url.pathname.endsWith("/analysis-workspace") &&
+      url.searchParams.get("product_id") === backpack.id;
+  });
+  await page.evaluate(() => history.pushState(null, "", "/user/analysis?product=296"));
+  await request;
+  try {
+    await expect(page.getByRole("status").filter({ hasText: "Đang tải phân tích…" })).toBeVisible();
+    await expect(page.getByText(product.name, { exact: true })).toHaveCount(0);
+    await expect(page.locator(".diagnosis")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByText(backpack.name, { exact: true })).toBeVisible();
+  expect(requested.filter((url) => url.pathname.endsWith("/analysis-workspace")))
+    .toHaveLength(1);
+});
+
 test("retrying live inference keeps the request key and opens the saved result", async ({ page }) => {
   const rows: ReturnType<typeof savedAnalysis>[] = [];
   await openAnalysis(page, rows);

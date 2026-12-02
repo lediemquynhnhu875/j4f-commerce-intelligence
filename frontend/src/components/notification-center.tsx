@@ -447,7 +447,20 @@ export function NotificationCenter({
                   >
                     <span className={`notif-dot ${item.tone}`} aria-hidden="true" />
                     <div className="notif-body">
-                      <div className="notif-title">{item.title}</div>
+                      <div className="notif-title">
+                        {account.role === "user" && item.href?.startsWith("/user/analysis?") ? (
+                          <Link
+                            className="product-name-link"
+                            href={item.href}
+                            onClick={() => {
+                              markRead(item.id);
+                              setOpen(false);
+                            }}
+                          >
+                            {item.title}
+                          </Link>
+                        ) : item.title}
+                      </div>
                       <p className="notif-detail">{item.detail}</p>
                       <div className="notif-meta">
                         <span>{item.timeLabel}</span>

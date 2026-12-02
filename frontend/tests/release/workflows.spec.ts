@@ -793,7 +793,16 @@ test("redesigned user pages render 3-KPI overview, catalog quick pills and bulk 
               },
             },
             categories: [],
-            priority: [],
+            priority: [{
+              id: "1",
+              analysis_id: "101",
+              name: "Áo khoác kaki",
+              status: "positive_feedback_low_sales",
+              thumbnail_url: null,
+              observed_sold: 4,
+              reference_sold: 8,
+              sales_gap: -4,
+            }],
             suggestions: [],
           },
         },
@@ -941,6 +950,8 @@ test("redesigned user pages render 3-KPI overview, catalog quick pills and bulk 
   await page.goto("/user/overview");
   await expect(page.locator(".stats-grid.three .stat")).toHaveCount(3);
   await expect(page.getByText("Sản phẩm đang bán tốt")).toBeVisible();
+  await page.getByRole("link", { name: "Áo khoác kaki", exact: true }).click();
+  await expect(page).toHaveURL(/\/user\/analysis\?product=1&analysis=101$/);
 
   await page.goto("/user/products");
   await expect(page.getByRole("tab", { name: "Tiềm năng chưa khai thác" })).toBeVisible();
@@ -960,6 +971,8 @@ test("redesigned user pages render 3-KPI overview, catalog quick pills and bulk 
   await page.goto("/user/suggestions");
   await page.getByRole("button", { name: "Kanban", exact: true }).click();
   await expect(page.locator(".kanban.kanban-three .kanban-column")).toHaveCount(3);
+  await page.getByRole("link", { name: "Áo khoác kaki", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/user\/analysis\?analysis=101$/);
 });
 
 test("login supports Google quick sign-in, Google prefill registration with 6-digit OTP, and forgot password OTP reset", async ({

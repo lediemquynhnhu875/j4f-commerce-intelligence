@@ -126,12 +126,14 @@ function AnalysisEvidence({
   const range = useAnalysisDateRange();
   const lookupId = productId ?? analysisId;
   const lookupKey = productId ? "product_id" : "analysis_id";
+  const lookup = `${lookupKey}:${lookupId ?? ""}`;
   const query = new URLSearchParams({ from: range.from, to: range.to });
   if (lookupId) query.set(lookupKey, lookupId);
   const path = `analysis-workspace?${query}`;
   const [workspace, setWorkspace] = useState<{
     path: string;
     productPath: string;
+    lookup: string;
     version: number;
     data: AnalysisWorkspace;
   }>();
@@ -162,6 +164,7 @@ function AnalysisEvidence({
         setWorkspace({
           path,
           productPath: `analysis-workspace?${productQuery}`,
+          lookup,
           version: refreshVersion,
           data,
         });
@@ -174,10 +177,17 @@ function AnalysisEvidence({
           setFailure({ path, message: err.message });
       });
     return () => controller.abort();
-  }, [path, refreshVersion, workspace]);
+  }, [lookup, path, refreshVersion, workspace]);
 
-  const product = current ? current.product : workspace?.data.product;
-  const hasAnalysis = current?.has_analysis ?? workspace?.data.has_analysis;
+  // Keep the product visible during date changes only when the lookup still
+  // identifies the same product. A new product shows the loading state.
+  const sameProduct =
+    workspace &&
+    (workspace.lookup === lookup ||
+      (productId !== null && workspace.data.product?.id === productId));
+  const displayed = current ?? (sameProduct ? workspace.data : undefined);
+  const product = displayed?.product;
+  const hasAnalysis = displayed?.has_analysis;
   const inRange = current?.timeline ?? [];
   const latest = current?.latest;
   const selectedId = inRange.some((row) => row.id === analysisId)

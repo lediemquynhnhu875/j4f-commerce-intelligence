@@ -2,6 +2,24 @@
 
 Updated: 2026-12-02 (Asia/Saigon).
 
+## Product Analysis Loading State - 2026-12-02
+
+Fixed a seller UI flash when switching products. The analysis request uses
+the requested product ID, and the UI retains a previous product only when
+the lookup still identifies that product while date-range data reloads.
+A delayed-response browser test checks that the old product and diagnosis
+are absent while the next product is loading.
+
+## Product Links Across the Seller Workspace - 2026-12-02
+
+Requested by Nhung before push. Product names and thumbnails in the overview
+review table and suggestion list/Kanban open product analysis. Product
+notification titles open their existing analysis targets. The overview link
+preserves the analysis ID of the reviewed row.
+
+Production build and three focused Chromium checks passed, including direct
+navigation from the overview table and suggestions.
+
 ## Back to Top and Readable Secondary Text - 2026-12-02
 
 Requested by Nhung. The workspace shows a back-to-top control after scrolling.
