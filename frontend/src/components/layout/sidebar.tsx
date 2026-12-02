@@ -55,9 +55,6 @@ export function Sidebar({
           suggestionCount={suggestionCount}
         />
         <div className="sidebar-bottom">
-          <div className="baseline">
-            <i className="dot" /> Dữ liệu phân tích <span>Đã lưu</span>
-          </div>
           <button className="logout-button" onClick={onLogout}>
             <Icon name="logout" size={17} /> Đăng xuất
           </button>

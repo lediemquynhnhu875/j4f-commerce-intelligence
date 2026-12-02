@@ -21,10 +21,6 @@ export function Navigation({
         role === "admin" ? "Phân hệ quản trị" : "Phân hệ chủ cửa hàng"
       }
     >
-      <p className="nav-label">
-        {role === "admin" ? "PHÂN HỆ QUẢN TRỊ" : "PHÂN HỆ CHỦ CỬA HÀNG"}
-        <span className="dot" />
-      </p>
       {pages.map((page) => (
         <Link
           key={page.slug}

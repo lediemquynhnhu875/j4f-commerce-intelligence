@@ -26,7 +26,6 @@ export default function UserSuggestion() {
   return (
     <WorkspaceLayout
       page="suggestions"
-      description="Rà soát đề xuất và chủ động theo dõi tiến độ thực hiện."
       storeName={data?.store_name}
       suggestionCount={data?.proposed_count}
       latestResult={data?.latest_analyzed_at ?? null}
@@ -241,7 +240,6 @@ function SuggestionList({
     return (
       <article className="suggestion-card" key={action.id}>
         <div className="suggestion-heading">
-          <Badge>#{action.id}</Badge>
           <Badge tone={action.origin === "ml_rule" ? "amber" : "blue"}>
             {actionTypeLabels[action.type] ?? action.type}
           </Badge>
@@ -251,37 +249,30 @@ function SuggestionList({
           <ProductIdentity
             name={action.product.name}
             image={action.product.thumbnail_url}
-            detail={`Phân tích #${action.analysis_id}`}
           />
         </div>
-        <p>{action.description}</p>
-        <div className="evidence">
-          <span>
-            <Icon name="info" size={15} />
-            BẰNG CHỨNG ĐÃ LƯU
-          </span>
-          <p>
-            Bằng chứng:{" "}
-            {String(
-              action.original_suggestion_json.evidence ??
-                action.information_needed ??
-                "Chưa có bằng chứng chi tiết",
-            )}
-          </p>
-        </div>
-        {action.origin === "ml_rule" && (
-          <>
-            <p className="muted">Đề xuất thử nghiệm từ ML, cần rà soát.</p>
+        <details className="audit-details">
+          <summary>Xem bằng chứng</summary>
+          {action.description && <p>{action.description}</p>}
+          <div className="evidence">
             <p>
-              Cần xác minh:{" "}
-              {String(action.original_suggestion_json.validation_needed ?? "—")}
+              {String(
+                action.original_suggestion_json.evidence ??
+                  action.information_needed ??
+                  "Chưa có bằng chứng chi tiết",
+              )}
             </p>
-          </>
-        )}
-        {action.decision_reason && (
-          <p className="rejection-note">Lý do: {action.decision_reason}</p>
-        )}
-        {action.outcome_note && <p>Ghi chú thực hiện: {action.outcome_note}</p>}
+          </div>
+          {action.origin === "ml_rule" && (
+            <p>
+              Đề xuất thử nghiệm từ ML.
+              {action.original_suggestion_json.validation_needed
+                ? ` Cần xác minh: ${String(action.original_suggestion_json.validation_needed)}`
+                : ""}
+            </p>
+          )}
+          <p>Công việc #{action.id} · Phân tích #{action.analysis_id}</p>
+        </details>
         <div className="suggestion-actions">
           <StatusBadge kind="action" status={action.status} />
           <div>
@@ -309,6 +300,10 @@ function SuggestionList({
         </div>
         <details className="audit-details">
           <summary>Quản lý công việc & lịch sử</summary>
+          {action.decision_reason && (
+            <p className="rejection-note">Lý do: {action.decision_reason}</p>
+          )}
+          {action.outcome_note && <p>Ghi chú thực hiện: {action.outcome_note}</p>}
           <p>
             Người thực hiện:{" "}
             {action.assigned_to === actor.id
@@ -352,7 +347,7 @@ function SuggestionList({
             )}
           </div>
           <details>
-            <summary>Đề xuất gốc (không sửa)</summary>
+            <summary>Đề xuất gốc</summary>
             <pre className="connected-json">
               {JSON.stringify(action.original_suggestion_json, null, 2)}
             </pre>
@@ -371,13 +366,11 @@ function SuggestionList({
               ? Object.values(counts).reduce((sum, count) => sum + count, 0)
               : "—"
           }
-          note="Công việc và đề xuất đã lưu"
           icon="sparkles"
         />
         <Stat
-          label="Mới phát hiện"
+          label="Chờ duyệt"
           value={counts ? (counts.proposed ?? 0) : "—"}
-          note="Chờ duyệt hành động"
           tone="pink"
         />
         <Stat
@@ -385,21 +378,18 @@ function SuggestionList({
           value={
             counts ? (counts.accepted ?? 0) + (counts.in_progress ?? 0) : "—"
           }
-          note="Đã chấp nhận / đang làm"
           tone="blue"
           icon="clock"
         />
         <Stat
           label="Đã hoàn thành"
           value={counts ? (counts.completed ?? 0) : "—"}
-          note="Hoàn thành việc, chưa đo hiệu quả"
           tone="green"
           icon="check"
         />
         <Stat
           label="Đã từ chối"
           value={counts ? (counts.rejected ?? 0) : "—"}
-          note="Giữ nguyên bằng chứng"
           tone="gray"
         />
       </div>
@@ -411,7 +401,7 @@ function SuggestionList({
               aria-label="Tìm công việc"
               value={search}
               maxLength={200}
-              placeholder="Tìm đề xuất, mã công việc…"
+              placeholder="Tìm theo tên hoặc mã…"
               onChange={(event) => {
                 setSearch(event.target.value);
                 setPage(1);
@@ -564,18 +554,6 @@ function SuggestionList({
             )}
           </>
         ))}
-      <div className="opportunity-banner">
-        <span className="brand-mark">
-          <Icon name="sparkles" size={26} />
-        </span>
-        <div>
-          <h2>Biến bằng chứng thành hành động phù hợp</h2>
-          <p>
-            Rà soát thông tin, kiểm chứng giả thuyết và theo dõi công việc. Hoàn
-            thành đề xuất không đồng nghĩa tăng doanh số.
-          </p>
-        </div>
-      </div>
       {editor && (
         <Modal
           title="Sửa / quyết định công việc"
@@ -638,7 +616,7 @@ function SuggestionList({
       )}
       {adding && (
         <Modal
-          title="Thêm công việc từ kết quả đã lưu"
+          title="Thêm công việc"
           onClose={() => !pending && setAdding(false)}
         >
           <form className="connected-form" onSubmit={create}>

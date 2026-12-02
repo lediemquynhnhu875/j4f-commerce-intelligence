@@ -163,9 +163,8 @@ export function Logo() {
       </span>
       <span>
         <span className="brand-name">
-          Sellens<span className="brand-dss">DSS</span>
+          Sellens
         </span>
-        <small>Hiểu hiệu quả. Nhìn rõ cơ hội.</small>
       </span>
     </div>
   );
@@ -218,7 +217,7 @@ export function Stat({
   label: string;
   value: ReactNode;
   suffix?: string;
-  note: string;
+  note?: string;
   icon?: string;
   tone?: string;
 }) {
@@ -234,7 +233,7 @@ export function Stat({
         {value}
         <small>{suffix}</small>
       </div>
-      <p>{note}</p>
+      {note && <p>{note}</p>}
     </div>
   );
 }

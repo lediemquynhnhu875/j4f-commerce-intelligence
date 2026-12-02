@@ -41,7 +41,6 @@ export default function UserAnalysis() {
   return (
     <WorkspaceLayout
       page="analysis"
-      description="Đọc bằng chứng, hiểu tham chiếu và giới hạn của từng kết luận."
       storeName={data?.store_name}
       suggestionCount={data?.proposed_count}
       latestResult={data?.latest_analyzed_at ?? null}
@@ -334,13 +333,13 @@ function AnalysisEvidence({
       ) : !analysis ? (
         <Empty
           title="Chưa có bằng chứng trong khoảng đã chọn"
-          description="Chọn khoảng ngày khác để xem các kết quả đã lưu của sản phẩm."
+          description="Thử chọn khoảng ngày khác."
         />
       ) : (
         <>
           <Panel
             title="Bằng chứng quan sát"
-            subtitle={`Đang xem kết quả lúc ${analysisTime.format(new Date(analysis.analyzed_at))}`}
+            subtitle={`Kết quả lúc ${analysisTime.format(new Date(analysis.analyzed_at))}`}
             action={
               analysis.id !== latest?.analysis.id && (
                 <button
@@ -446,7 +445,6 @@ function AnalysisEvidence({
                 label="Số bán khi phân tích"
                 value={quantity(observed)}
                 suffix="đơn vị"
-                note="Từ snapshot đã lưu"
                 icon="box"
               />
               <Stat
@@ -464,7 +462,6 @@ function AnalysisEvidence({
                 label="Chênh lệch"
                 value={quantity(analysis.sales_gap)}
                 suffix={analysis.sales_gap === null ? undefined : "đơn vị"}
-                note="Quan sát trừ tham chiếu"
                 tone={
                   analysis.sales_gap === null
                     ? "gray"
@@ -476,14 +473,13 @@ function AnalysisEvidence({
               <Stat
                 label="Khoảng tham chiếu"
                 value={`${quantity(analysis.prediction_lower)} – ${quantity(analysis.prediction_upper)}`}
-                note="Khoảng tham chiếu từ mô hình"
                 tone="blue"
               />
             </div>
           </Panel>
           <Panel
             title="Biểu đồ đối chiếu lượng bán"
-            subtitle="So sánh tại snapshot; chênh lệch không chứng minh nguyên nhân"
+            subtitle="Chênh lệch không cho biết nguyên nhân."
           >
             <div className="comparison-bars">
               {[

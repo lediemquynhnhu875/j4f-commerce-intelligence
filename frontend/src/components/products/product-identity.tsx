@@ -14,17 +14,17 @@ export function ProductIdentity({
   detail?: string | null;
   code?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   return (
     <div className="product-cell">
-      {image && !failed ? (
+      {image && image !== failedUrl ? (
         <Image
           src={image}
           alt={name}
           width={52}
           height={52}
           unoptimized
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(image)}
         />
       ) : (
         <span

@@ -22,7 +22,6 @@ export default function AdminAccounts() {
   return (
     <WorkspaceLayout
       page="accounts"
-      description="Quản lý dữ liệu đã lưu trong hệ thống."
       onExport={exportAdminWorkspace}
       onRefresh={refresh}
     >

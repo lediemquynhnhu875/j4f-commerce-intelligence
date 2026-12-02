@@ -38,7 +38,6 @@ export default function UserProduct() {
   return (
     <WorkspaceLayout
       page="products"
-      description="Quản lý danh mục và đối chiếu tín hiệu quan sát từ snapshot."
       storeName={data?.summary.store_name}
       suggestionCount={data?.summary.proposed_count}
       latestResult={data?.summary.latest_analyzed_at ?? null}
@@ -145,7 +144,7 @@ function Catalog({
             <Icon name="search" />
             <input
               aria-label="Tìm sản phẩm"
-              placeholder="Tìm theo mã, tên sản phẩm…"
+              placeholder="Tìm theo tên hoặc mã…"
               maxLength={200}
               value={search}
               onChange={(event) => {
@@ -155,23 +154,6 @@ function Catalog({
             />
           </div>
           <ImportProducts refresh={refresh} />
-          <label>
-            Số sản phẩm mỗi trang
-            <select
-              aria-label="Số sản phẩm mỗi trang"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
-                setPage(1);
-              }}
-            >
-              {[10, 20, 50, 100].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </label>
           <button
             className="button primary"
             disabled={!selected.length}
@@ -254,7 +236,7 @@ function Catalog({
                 setPage(1);
               }}
             />
-            Chỉ hiện sản phẩm đã phân tích được
+            Chỉ hiện mục có kết luận
             {undecidedCount > 0 && (
               <span className="muted"> ({undecidedCount} chưa đủ cơ sở)</span>
             )}
@@ -273,7 +255,13 @@ function Catalog({
           </select>
         </div>
       </Panel>
-      <div className="table-card">
+      <div className="table-card seller-catalog">
+        <div className="catalog-results">
+          <h2>Danh sách sản phẩm</h2>
+          <span role="status">
+            {current && `${total.toLocaleString("vi-VN")} sản phẩm`}
+          </span>
+        </div>
         <div className="table-scroll">
           <table>
             <thead>
@@ -374,7 +362,7 @@ function Catalog({
                             gap: "4px",
                             padding: "3px 8px",
                             borderRadius: "12px",
-                            fontSize: "12px",
+                            fontSize: "14px",
                             background: "rgba(51, 156, 255, 0.12)",
                             color: "#0066cc",
                             fontWeight: 500,
@@ -392,6 +380,7 @@ function Catalog({
                   </td>
                   <td>
                     <Link
+                      title={`Xem phân tích của ${product.name}`}
                       className="button subtle small"
                       href={`/user/analysis?product=${product.id}`}
                     >
@@ -404,7 +393,11 @@ function Catalog({
           </table>
         </div>
         {!current && !error && <p role="status">Đang tải sản phẩm…</p>}
-        {current && !visible.length && <Empty />}
+        {current && !visible.length && (
+          search || category || status || analysableOnly
+            ? <p className="catalog-message">Không tìm thấy sản phẩm. Thử đổi từ khóa hoặc đặt lại bộ lọc.</p>
+            : <Empty />
+        )}
         <div className="table-footer">
           <span>
             Hiển thị{" "}
@@ -413,6 +406,23 @@ function Catalog({
               : "0"}{" "}
             / {total} sản phẩm
           </span>
+          <label>
+            Số sản phẩm mỗi trang
+            <select
+              aria-label="Số sản phẩm mỗi trang"
+              value={pageSize}
+              onChange={(event) => {
+                setPageSize(Number(event.target.value));
+                setPage(1);
+              }}
+            >
+              {[10, 20, 50, 100].map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="pagination">
             <button
               aria-label="Trang trước"

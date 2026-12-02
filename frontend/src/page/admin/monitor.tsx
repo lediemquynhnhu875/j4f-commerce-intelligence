@@ -13,7 +13,6 @@ export default function AdminMonitor() {
   return (
     <WorkspaceLayout
       page="monitor"
-      description="Theo dõi hoạt động phân tích tổng hợp theo cửa hàng."
       latestResult={data?.recent?.[0]?.completed_at ?? null}
       loading={loading}
       error={error}

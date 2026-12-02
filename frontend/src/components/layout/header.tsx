@@ -1,6 +1,6 @@
 "use client";
 import type { Role, WorkspacePage } from "@/lib/workspace-pages";
-import { Badge, Icon } from "../ui";
+import { Icon } from "../ui";
 
 export function Header({
   role,
@@ -52,7 +52,6 @@ export function Header({
         </span>
       </div>
       <div className="topbar-right">
-        <Badge tone="green">CONNECTED</Badge>
         <button
           className="icon-button notification-button"
           aria-label="Thông báo"

@@ -27,7 +27,6 @@ export default function UserOverview() {
     <WorkspaceLayout
       page="overview"
       heading={`Xin chào ${account.full_name}`}
-      description="Theo dõi sản phẩm và ưu tiên cơ hội cải thiện hiệu quả bán hàng."
       storeName={data?.summary?.store_name}
       suggestionCount={data?.summary?.proposed_count}
       latestResult={data?.summary?.latest_analyzed_at ?? null}
@@ -96,34 +95,43 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
   const categories = overview?.categories ?? [];
   const priority = overview?.priority ?? [];
   const suggestions = overview?.suggestions ?? [];
+  const pending = metrics?.pending_review_count ?? 0;
+  const nextStep = pending > 0
+    ? { title: `${pending} đề xuất cần duyệt`, link: "/user/suggestions", action: "Xem đề xuất" }
+    : noAnalysis > 0
+      ? { title: `${noAnalysis} sản phẩm chưa phân tích`, link: "/user/analysis", action: "Mở phân tích" }
+      : { title: "Danh mục cửa hàng", link: "/user/products", action: "Mở danh mục" };
   return (
     <div className="live-overview">
-      <div className="overview-source">
-        <div>
-          <strong>Tổng quan sản phẩm</strong>
-          <p>{total} sản phẩm trong catalog</p>
+      <section className="overview-next-step" aria-labelledby="overview-next-title">
+        <div className="overview-next-copy">
+          <h2 id="overview-next-title">{nextStep.title}</h2>
         </div>
+        <Link className="button primary" href={nextStep.link}>
+          {nextStep.action}
+          <Icon name="arrow" size={17} />
+        </Link>
+      </section>
+      <div className="overview-source">
+        <div><strong>Tổng quan sản phẩm</strong></div>
       </div>
       <div className="stats-grid six">
         <Stat
           label="Tổng số sản phẩm"
           value={total}
           suffix="sản phẩm"
-          note="Trong toàn bộ catalog"
           icon="box"
         />
         <Stat
           label="Có mức tham chiếu"
           value={referenced}
           suffix="sản phẩm"
-          note="Có giá trị tham chiếu đã lưu"
           tone="blue"
         />
         <Stat
           label="Cần rà soát"
           value={reviewCount}
           suffix="sản phẩm"
-          note="Có đề xuất đang chờ duyệt hoặc thực hiện"
           tone="pink"
           icon="warning"
         />
@@ -139,7 +147,6 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
           label="Đang thực hiện"
           value={metrics?.in_progress_count ?? 0}
           suffix="việc"
-          note="Tiến độ công việc đã lưu"
           tone="blue"
           icon="clock"
         />
@@ -147,15 +154,14 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
           label="Đề xuất cần duyệt"
           value={metrics?.pending_review_count ?? 0}
           suffix="việc"
-          note="Chờ xem bằng chứng và quyết định"
           tone="green"
           icon="check"
         />
       </div>
       <div className="grid-two overview-charts">
         <Panel
-          title="Phân bố trạng thái phân tích"
-          subtitle={`${analyzed}/${total} sản phẩm có kết quả · Tỷ lệ trên ${total} sản phẩm đang xem`}
+          title="Trạng thái phân tích"
+          subtitle={`${analyzed}/${total} sản phẩm đã phân tích`}
           action={
             <span className="tile-icon">
               <Icon name="chart" />
@@ -198,14 +204,14 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
               ))}
             </div>
           )}
-          <p className="overview-footnote">
-            Trạng thái mô tả kết quả phân tích, không phải tiến độ công việc.
-            Thiếu dữ liệu không đồng nghĩa sản phẩm kém.
-          </p>
+          <details className="overview-footnote">
+            <summary>Cách đọc kết quả</summary>
+            <p>Thiếu dữ liệu không có nghĩa là sản phẩm kém. Tiến độ xử lý nằm ở mục Đề xuất.</p>
+            {hasMl && <p>Dữ liệu mẫu không đại diện cho toàn thị trường.</p>}
+          </details>
         </Panel>
         <Panel
-          title="Cơ cấu danh mục sản phẩm"
-          subtitle="Số lượng và tỷ trọng trong nhóm đang xem"
+          title="Theo danh mục"
           action={
             <span className="tile-icon pink">
               <Icon name="box" />
@@ -238,7 +244,7 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
                       {category.count} <small>sản phẩm</small>
                     </strong>
                     <span className="overview-category-percent">
-                      {percent(category.count, total).toFixed(0)}% danh mục
+                      {percent(category.count, total).toFixed(0)}%
                     </span>
                   </div>
                 ))}
@@ -247,16 +253,9 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
           )}
         </Panel>
       </div>
-      {hasMl && (
-        <p className="overview-sample-note">
-          <Icon name="info" size={17} />
-          Kết quả thử nghiệm từ snapshot. Mẫu nhập để kiểm tra giao diện; tỷ lệ
-          trên không đại diện toàn bộ thị trường.
-        </p>
-      )}
       <Panel
-        title="Sản phẩm cần ưu tiên rà soát"
-        subtitle={`${reviewCount} sản phẩm có đề xuất đang mở · Hiển thị tối đa 8 sản phẩm theo điểm ưu tiên đã lưu`}
+        title="Sản phẩm cần rà soát"
+        subtitle={`${reviewCount} sản phẩm · Tối đa 8 mục ưu tiên`}
         action={
           <Link className="text-link" href="/user/products">
             Xem danh mục <Icon name="arrow" size={16} />
@@ -266,7 +265,7 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
         {!priority.length ? (
           <Empty
             title="Không có đề xuất đang mở"
-            description="Chưa có đề xuất cần duyệt hoặc đang thực hiện trong nhóm dữ liệu này."
+            description={null}
           />
         ) : (
           <div className="table-card">
@@ -336,8 +335,7 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
         )}
       </Panel>
       <Panel
-        title="Đề xuất cải thiện đang theo dõi"
-        subtitle="Hành động và bằng chứng gốc của kết quả đang xem"
+        title="Đề xuất đang theo dõi"
         action={
           <Badge tone="gradient">
             {metrics?.open_suggestion_count ?? 0} đề xuất đang mở

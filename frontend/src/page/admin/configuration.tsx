@@ -14,7 +14,6 @@ export default function AdminConfiguration() {
   return (
     <WorkspaceLayout
       page="configuration"
-      description="Đối chiếu phiên bản mô hình và cấu hình của từng kết quả."
       loading={loading}
       error={error}
       canExport={Boolean(data)}

@@ -14,7 +14,7 @@
 }
 .analysis-timeline-plot text {
   fill: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 .analysis-timeline-plot path {
   fill: none;

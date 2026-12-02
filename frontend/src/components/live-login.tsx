@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api-client";
 import type { Account } from "@/types/api";
-import { Badge, Icon, Logo } from "./ui";
+import { Icon, Logo } from "./ui";
 
 export function LiveLogin() {
   const router = useRouter();
@@ -33,40 +33,17 @@ export function LiveLogin() {
     }
   }
   return (
-    <main className="login-screen">
-      <div className="login-story">
-        <Logo />
-        <div className="login-copy">
-          <Badge tone="gradient">DECISION SUPPORT PLATFORM</Badge>
-          <h1>
-            Hiểu dữ liệu.
-            <br />
-            <span>Nhìn rõ cơ hội.</span>
-          </h1>
-          <p>
-            Đọc bằng chứng từ cửa hàng của bạn.
-            <br />
-            Theo dõi quyết định và công việc của bạn.
-          </p>
-          <div className="login-points">
-            <span>
-              <Icon name="shield" />
-              Bằng chứng rõ ràng
-            </span>
-            <span>
-              <Icon name="sparkles" /> Quyết định chủ động
-            </span>
-          </div>
-        </div>
-        <small className="login-foot">
-          SELLENS DSS · J4F COMMERCE INTELLIGENCE
-        </small>
-      </div>
+    <main
+      className="login-screen login-simple"
+      style={{
+        backgroundImage:
+          "linear-gradient(150deg, #cdc6ec 0%, #c8e2f8 30%, #eee3f7 57%, #f8c1dc 100%)",
+      }}
+    >
       <div className="login-form-side">
         <div className="login-form">
-          <Badge tone="purple">SELLENS WORKSPACE</Badge>
-          <h2>Chào mừng trở lại</h2>
-          <p>Đăng nhập bằng tài khoản do quản trị viên cấp.</p>
+          <Logo />
+          <h1>Đăng nhập</h1>
           <form onSubmit={submit}>
             <label htmlFor="email">Địa chỉ email</label>
             <input

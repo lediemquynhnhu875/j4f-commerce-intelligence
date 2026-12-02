@@ -71,12 +71,6 @@ export function LiveShell({
             <ErrorPopup message={error} />
           )}
           {children}
-          <footer className="app-footer">
-            <span>
-              <Icon name="shield" size={14} /> Sellens Decision Support Platform
-            </span>
-            <span>Quyết định dựa trên bằng chứng · Kết quả snapshot</span>
-          </footer>
         </main>
       </div>
       {notifications && (

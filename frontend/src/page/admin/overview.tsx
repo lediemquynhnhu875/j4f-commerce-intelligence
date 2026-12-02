@@ -15,7 +15,6 @@ export default function AdminOverview() {
   return (
     <WorkspaceLayout
       page="overview"
-      description="Theo dõi tài khoản, cửa hàng và hoạt động phân tích của hệ thống."
       latestResult={data?.recent?.[0]?.completed_at ?? null}
       loading={loading}
       error={error}

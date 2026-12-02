@@ -17,7 +17,6 @@ export default function AdminStores() {
   return (
     <WorkspaceLayout
       page="stores"
-      description="Quản trị hồ sơ cửa hàng và quyền sở hữu sản phẩm."
       onExport={exportAdminWorkspace}
       onRefresh={() => setRefreshVersion((version) => version + 1)}
     >

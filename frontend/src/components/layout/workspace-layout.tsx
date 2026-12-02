@@ -3,14 +3,13 @@
 import { useState, type ReactNode } from "react";
 import { LiveShell } from "@/components/live-shell";
 import { ErrorPopup } from "@/components/popup";
-import { Badge, Icon, Panel } from "@/components/ui";
+import { Icon, Panel } from "@/components/ui";
 import { exportSaved } from "@/lib/analysis-presentation";
 import { workspacePages } from "@/lib/workspace-pages";
 import { useAuth } from "@/page/auth";
 
 type WorkspaceLayoutProps = {
   page: string;
-  description: string;
   heading?: string;
   children: ReactNode;
   loading?: boolean;
@@ -25,7 +24,6 @@ type WorkspaceLayoutProps = {
 
 export function WorkspaceLayout({
   page,
-  description,
   heading,
   children,
   loading = false,
@@ -63,23 +61,11 @@ export function WorkspaceLayout({
       suggestionCount={suggestionCount}
       onLogout={logout}
     >
-      <div className="page-breadcrumb">
-        <span>{role === "admin" ? "Phân hệ quản trị" : "Trang chủ"}</span>
-        <Icon name="chevron" size={13} />
-        <span>{title}</span>
-        <Badge tone="gradient">{role.toUpperCase()}</Badge>
-      </div>
       <section
         className={`page-hero ${page === "overview" ? "overview-hero" : ""}`}
       >
         <div>
-          <span className="eyebrow">
-            {role === "admin"
-              ? "SELLENS · SYSTEM WORKSPACE"
-              : "SELLENS · WORKSPACE"}
-          </span>
           <h1>{heading ?? title}</h1>
-          <p>{description}</p>
         </div>
         <div className="hero-actions">
           {latestResult !== undefined && (
