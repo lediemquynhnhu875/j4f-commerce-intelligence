@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { Icon } from "@/components/ui";
 
 export function ProductIdentity({
@@ -8,37 +9,59 @@ export function ProductIdentity({
   image,
   detail,
   code,
+  imageSize = 52,
+  href,
+  children,
 }: {
   name: string;
   image?: string | null;
   detail?: string | null;
   code?: string;
+  imageSize?: number;
+  href?: string;
+  children?: ReactNode;
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const photo = image && image !== failedUrl ? (
+    <Image
+      src={image}
+      alt={href ? "" : name}
+      width={imageSize}
+      height={imageSize}
+      unoptimized
+      onError={() => setFailedUrl(image)}
+    />
+  ) : (
+    <span
+      className="product-image-placeholder"
+      role="img"
+      aria-label="Chưa có ảnh sản phẩm"
+    >
+      <Icon name="box" size={24} />
+    </span>
+  );
   return (
     <div className="product-cell">
-      {image && image !== failedUrl ? (
-        <Image
-          src={image}
-          alt={name}
-          width={52}
-          height={52}
-          unoptimized
-          onError={() => setFailedUrl(image)}
-        />
-      ) : (
-        <span
-          className="product-image-placeholder"
-          role="img"
-          aria-label="Chưa có ảnh sản phẩm"
+      {href ? (
+        <Link
+          className="product-photo-link"
+          href={href}
+          aria-label={`Xem chi tiết ${name}`}
         >
-          <Icon name="box" size={24} />
-        </span>
+          {photo}
+        </Link>
+      ) : (
+        photo
       )}
       <div>
-        <strong title={name}>{name}</strong>
+        <strong>
+          {href ? (
+            <Link className="product-name-link" href={href}>{name}</Link>
+          ) : name}
+        </strong>
         {detail && <small>{detail}</small>}
         {code && <code className="product-code">{code}</code>}
+        {children}
       </div>
     </div>
   );

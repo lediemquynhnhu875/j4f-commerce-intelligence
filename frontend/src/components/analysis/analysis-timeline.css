@@ -24,8 +24,8 @@
 }
 .analysis-timeline-point {
   position: absolute;
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   transform: translate(-50%, -50%);
   display: grid;
   place-items: center;
@@ -36,8 +36,8 @@
 }
 .analysis-timeline-point::after {
   content: "";
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
   background: var(--surface);
   border: 2px solid var(--info);
   border-radius: 50%;
@@ -65,10 +65,12 @@
   display: grid;
   gap: 4px;
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: .875rem;
 }
 .analysis-timeline-range input {
-  min-height: 36px;
+  min-height: 2.75rem;
+  max-width: 100%;
+  font-size: inherit;
   padding: 5px 9px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -89,5 +91,36 @@
 }
 .analysis-timeline-missing-note {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: .875rem;
+}
+
+.analysis-timeline-point[aria-pressed="true"]::after {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--info) 22%, transparent);
+}
+.analysis-timeline-selection:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .35rem 1rem;
+  padding: .875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f7f2ff;
+  color: var(--text-main);
+  font-size: .875rem;
+}
+
+.analysis-timeline-toolbar,
+.analysis-timeline-toolbar > [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.analysis-timeline-toolbar {
+  justify-content: space-between;
+  margin-bottom: .5rem;
+}
+.analysis-timeline-toolbar button {
+  min-height: 44px;
 }

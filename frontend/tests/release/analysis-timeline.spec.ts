@@ -202,8 +202,13 @@ test("choosing an older chart point replaces the evidence with the saved analysi
     page.getByRole("table", { name: "Lịch sử phân tích" }),
   ).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Xem mốc/ })).toHaveCount(2);
+  const selection = page.locator(".analysis-timeline-selection");
+  await expect(selection).toContainText("Số bán: 12");
   await expect(evidence).toContainText("456");
-  await page.getByRole("button", { name: /^Xem mốc.*, 0 đã bán/ }).click();
+  const point = page.getByRole("button", { name: /^Xem mốc.*, 0 đã bán/ });
+  await point.click();
+  await expect(point).toHaveAttribute("aria-pressed", "true");
+  await expect(selection).toContainText("Số bán: 0");
   await expect(evidence).toContainText("123");
   await expect(evidence).not.toContainText("456");
   await expect(page).toHaveURL(/analysis=1/);
@@ -215,6 +220,16 @@ test("choosing an older chart point replaces the evidence with the saved analysi
   ).toHaveLength(1);
   await page.getByRole("button", { name: "Về mốc mới nhất" }).click();
   await expect(evidence).toContainText("456");
+  const previous = page.getByRole("button", { name: /Mốc trước/ });
+  const next = page.getByRole("button", { name: /Mốc sau/ });
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await expect(evidence).toContainText("123");
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expect(evidence).toContainText("456");
+  await page.getByRole("link", { name: "Quay lại danh mục sản phẩm" }).click();
+  await expect(page).toHaveURL(/\/user\/products$/);
 });
 
 test("an analysis without a sales count can be selected without plotting it as zero", async ({

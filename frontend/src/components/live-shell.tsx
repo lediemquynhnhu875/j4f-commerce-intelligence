@@ -1,6 +1,6 @@
 "use client";
 import { ErrorPopup } from "@/components/popup";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Account } from "@/types/api";
 import { Header } from "./layout/header";
 import { Sidebar } from "./layout/sidebar";
@@ -24,6 +24,19 @@ export function LiveShell({
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  const mainRef = useRef<HTMLElement>(null);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  useEffect(() => {
+    const update = () => setShowBackToTop(window.scrollY > 400);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  function backToTop() {
+    mainRef.current?.focus({ preventScroll: true });
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "instant" : "smooth" });
+  }
   async function logout() {
     try {
       await onLogout();
@@ -55,10 +68,21 @@ export function LiveShell({
           storeName={storeName}
           suggestionCount={suggestionCount}
         />
-        <main id="main-content" className="main-content">
+        <main ref={mainRef} id="main-content" className="main-content" tabIndex={-1}>
           {error && <ErrorPopup message={error} />}
           {children}
         </main>
+        {showBackToTop && !open && (
+          <button
+            type="button"
+            className="button subtle back-to-top"
+            aria-label="Lên đầu trang"
+            title="Lên đầu trang"
+            onClick={backToTop}
+          >
+            <span aria-hidden="true">↑</span>
+          </button>
+        )}
       </div>
     </div>
   );

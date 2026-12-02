@@ -50,6 +50,12 @@ export default function UserAnalysis() {
       onExport={exportUserWorkspace}
       onRefresh={refresh}
     >
+      <div className="analysis-back">
+        <Link className="button subtle" href="/user/products">
+          <span aria-hidden="true">←</span>
+          Quay lại danh mục sản phẩm
+        </Link>
+      </div>
       <AnalysisEvidence
         productId={params.get("product")}
         analysisId={params.get("analysis")}
@@ -253,68 +259,85 @@ function AnalysisEvidence({
   return (
     <>
       <div className="analysis-product panel">
-        <div className="analysis-product-info">
-          <ProductIdentity
-            name={title}
-            image={product.thumbnail_url}
-            detail={analysis?.product_type ?? product.category_name}
-            code={productCode(product)}
-          />
-          <strong className="product-price">
-            {price(
-              analysis
-                ? input.price == null
-                  ? null
-                  : String(input.price)
-                : product.price,
-              product.currency,
+        <ProductIdentity
+          name={title}
+          image={product.thumbnail_url}
+          imageSize={300}
+          detail={analysis?.product_type ?? product.category_name}
+          code={productCode(product)}
+        >
+          <dl className="product-metrics">
+            <div>
+              <dt>Giá</dt>
+              <dd className="product-price">
+                {price(
+                  analysis
+                    ? input.price == null
+                      ? null
+                      : String(input.price)
+                    : product.price,
+                  product.currency,
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Số bán</dt>
+              <dd>{quantity(analysis ? input.quantity_sold : product.quantity_sold)}</dd>
+            </div>
+            <div>
+              <dt>Điểm đánh giá</dt>
+              <dd>
+                <Icon name="star" size={16} />
+                {quantity(analysis ? input.rating_average : product.rating_average)}
+              </dd>
+            </div>
+            <div>
+              <dt>Lượt đánh giá</dt>
+              <dd>{quantity(analysis ? input.review_count : product.review_count)}</dd>
+            </div>
+          </dl>
+          <div className="catalog-product-status">
+            {(analysis || hasAnalysis !== true) && (
+              <StatusBadge status={analysis?.status} />
             )}
-          </strong>
-          <p>
-            {quantity(analysis ? input.rating_average : product.rating_average)}{" "}
-            ★ · {quantity(analysis ? input.review_count : product.review_count)}{" "}
-            đánh giá
-          </p>
-          {(analysis || hasAnalysis !== true) && (
-            <StatusBadge status={analysis?.status} />
-          )}
-          {product.archived_at && <span className="badge gray">Đã lưu trữ</span>}
-        </div>
-        <div className="analysis-product-actions">
-          {current && !product.archived_at && (
-            <RunAnalysisButton
-              key={product.id}
-              productId={product.id}
-              productName={title}
-              onAnalyzed={() => {
-                const url = new URL(window.location.href);
-                url.searchParams.set("product", product.id);
-                url.searchParams.delete("analysis");
-                window.history.replaceState(null, "", url);
-                range.reset();
-                onAnalyzed();
-              }}
-            />
-          )}
-          <Link className="button subtle" href={"/user/products"}>
-            Chọn sản phẩm khác
-          </Link>
-          <button
-            type="button"
-            className="button subtle"
-            disabled={!analysis}
-            onClick={() =>
-              exportSaved(`analysis-${analysis!.id}`, {
-                product,
-                analysis,
-                suggestions,
-              })
-            }
-          >
-            <Icon name="download" size={16} />
-            Xuất kết quả đã lưu
-          </button>
-        </div>
+            {product.archived_at && <span className="badge gray">Đã lưu trữ</span>}
+          </div>
+          <div className="analysis-product-actions">
+            {current && !product.archived_at && (
+              <RunAnalysisButton
+                key={product.id}
+                productId={product.id}
+                productName={title}
+                onAnalyzed={() => {
+                  const url = new URL(window.location.href);
+                  url.searchParams.set("product", product.id);
+                  url.searchParams.delete("analysis");
+                  window.history.replaceState(null, "", url);
+                  range.reset();
+                  onAnalyzed();
+                }}
+              />
+            )}
+            <Link className="button subtle" href={"/user/products"}>
+              Chọn sản phẩm khác
+            </Link>
+            <button
+              type="button"
+              className="button subtle"
+              disabled={!analysis}
+              onClick={() =>
+                exportSaved(`analysis-${analysis!.id}`, {
+                  product,
+                  analysis,
+                  suggestions,
+                })
+              }
+            >
+              <Icon name="download" size={16} />
+              Xuất kết quả đã lưu
+            </button>
+          </div>
+        </ProductIdentity>
       </div>
       {analysis && (
         <div className="diagnosis">
