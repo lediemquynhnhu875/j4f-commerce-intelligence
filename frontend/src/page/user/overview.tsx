@@ -72,7 +72,6 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
   const referenced = metrics?.reference_product_count ?? 0;
   const reviewCount = metrics?.review_product_count ?? 0;
   const noAnalysis = total - analyzed;
-  const missingBasis = analyzed - referenced;
   const hasMl = (metrics?.ml_product_count ?? 0) > 0;
   const groups = Object.entries(analysisLabels)
     .map(([status, label]) => ({
@@ -95,6 +94,9 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
   const categories = overview?.categories ?? [];
   const priority = overview?.priority ?? [];
   const suggestions = overview?.suggestions ?? [];
+  const healthyCount =
+    (metrics?.status_counts?.performing_well ?? 0) +
+    (metrics?.status_counts?.at_or_above_reference ?? 0);
   const pending = metrics?.pending_review_count ?? 0;
   const nextStep = pending > 0
     ? { title: `${pending} đề xuất cần duyệt`, link: "/user/suggestions", action: "Xem đề xuất" }
@@ -112,56 +114,45 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
           <Icon name="arrow" size={17} />
         </Link>
       </section>
-      <div className="overview-source">
-        <div><strong>Tổng quan sản phẩm</strong></div>
+      <div className="overview-subbar">
+        <div>
+          <strong>Tổng quan sức khỏe cửa hàng</strong>
+        </div>
+        <Link className="button primary" href="/user/products">
+          <Icon name="box" size={16} />
+          Quản lý & Nhập sản phẩm
+        </Link>
       </div>
-      <div className="stats-grid six">
+      <div className="stats-grid three">
         <Stat
-          label="Tổng số sản phẩm"
-          value={total}
-          suffix="sản phẩm"
-          icon="box"
-        />
-        <Stat
-          label="Có mức tham chiếu"
-          value={referenced}
-          suffix="sản phẩm"
-          tone="blue"
-        />
-        <Stat
-          label="Cần rà soát"
+          label="Sản phẩm cần chú ý ngay"
           value={reviewCount}
           suffix="sản phẩm"
+          note="Có dấu hiệu bán dưới mức tham chiếu hoặc đang có đề xuất mở"
           tone="pink"
           icon="warning"
         />
         <Stat
-          label="Chưa có mức tham chiếu"
-          value={missingBasis + noAnalysis}
-          suffix="sản phẩm"
-          note={`${missingBasis} thiếu căn cứ · ${noAnalysis} chưa phân tích`}
-          tone="gray"
-          icon="info"
-        />
-        <Stat
-          label="Đang thực hiện"
-          value={metrics?.in_progress_count ?? 0}
+          label="Đề xuất chờ bạn duyệt"
+          value={metrics?.pending_review_count ?? 0}
           suffix="việc"
+          note={`${metrics?.in_progress_count ?? 0} việc đang thực hiện sửa tin đăng`}
           tone="blue"
           icon="clock"
         />
         <Stat
-          label="Đề xuất cần duyệt"
-          value={metrics?.pending_review_count ?? 0}
-          suffix="việc"
+          label="Sản phẩm đang bán tốt"
+          value={healthyCount}
+          suffix="sản phẩm"
+          note={`${analyzed}/${total} đã phân tích · ${referenced} có tham chiếu`}
           tone="green"
           icon="check"
         />
       </div>
       <div className="grid-two overview-charts">
         <Panel
-          title="Trạng thái phân tích"
-          subtitle={`${analyzed}/${total} sản phẩm đã phân tích`}
+          title="Tình hình bán hàng so với nhóm tương tự"
+          subtitle={`${analyzed}/${total} sản phẩm đã phân tích · Bấm vào từng dòng để lọc sản phẩm`}
           action={
             <span className="tile-icon">
               <Icon name="chart" />
@@ -171,12 +162,16 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
           {!total ? (
             <Empty
               title="Chưa có sản phẩm"
-              description="Dữ liệu sẽ xuất hiện sau khi sản phẩm được thêm vào catalog."
+              description="Hãy thêm sản phẩm hoặc nhập file CSV/JSON ở mục Danh mục sản phẩm."
             />
           ) : (
             <div className="distribution" aria-label="Phân bố trạng thái">
               {groups.map((row) => (
-                <div key={row.status} className="overview-status-row">
+                <Link
+                  key={row.status}
+                  href={`/user/products?status=${encodeURIComponent(row.status)}`}
+                  className="overview-status-row overview-interactive-row"
+                >
                   <div className="distribution-label">
                     <span>
                       <i
@@ -200,7 +195,7 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
                       }}
                     />
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           )}
@@ -232,7 +227,15 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
               />
               <div className="overview-category-legend">
                 {categories.map((category, index) => (
-                  <div className="overview-category-item" key={category.id}>
+                  <Link
+                    href={
+                      category.id === "none"
+                        ? "/user/products"
+                        : `/user/products?category=${encodeURIComponent(category.id)}`
+                    }
+                    className="overview-category-item overview-interactive-row"
+                    key={category.id}
+                  >
                     <span className="overview-category-name">
                       <i
                         className="legend-dot"
@@ -246,13 +249,20 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
                     <span className="overview-category-percent">
                       {percent(category.count, total).toFixed(0)}%
                     </span>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </div>
           )}
         </Panel>
       </div>
+      {hasMl && (
+        <p className="overview-sample-note">
+          <Icon name="info" size={17} />
+          Các kết luận và gợi ý được đối chiếu từ nhóm sản phẩm tương đồng đã
+          lưu nhằm hỗ trợ ra quyết định, không phải cam kết doanh số.
+        </p>
+      )}
       <Panel
         title="Sản phẩm cần rà soát"
         subtitle={`${reviewCount} sản phẩm · Tối đa 8 mục ưu tiên`}
@@ -273,12 +283,9 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
               <table>
                 <thead>
                   <tr>
-                    <th>SẢN PHẨM & MÃ SKU</th>
-                    <th>DANH MỤC</th>
-                    <th className="numeric">SỐ BÁN</th>
-                    <th className="numeric">THAM CHIẾU</th>
-                    <th>CHÊNH LỆCH</th>
-                    <th>TRẠNG THÁI</th>
+                    <th>SẢN PHẨM</th>
+                    <th>TÌNH TRẠNG</th>
+                    <th>ĐÃ BÁN VS THỊ TRƯỜNG</th>
                     <th>THAO TÁC</th>
                   </tr>
                 </thead>
@@ -289,41 +296,46 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
                         <ProductIdentity
                           name={row.name}
                           image={row.thumbnail_url}
-                          detail={row.classification}
+                          detail={row.classification ?? "Chưa phân loại"}
                           code={productCode(row)}
                         />
-                      </td>
-                      <td>{row.classification ?? "Chưa phân loại"}</td>
-                      <td className="numeric">{quantity(row.observed_sold)}</td>
-                      <td className="numeric">
-                        {quantity(row.reference_sold)}
-                      </td>
-                      <td className="numeric">
-                        <Badge
-                          tone={
-                            row.sales_gap === null
-                              ? "gray"
-                              : Number(row.sales_gap) < 0
-                                ? "red"
-                                : "green"
-                          }
-                        >
-                          {row.sales_gap === null
-                            ? "—"
-                            : `${Number(row.sales_gap) > 0 ? "+" : ""}${quantity(row.sales_gap)} đơn vị`}
-                        </Badge>
                       </td>
                       <td>
                         <StatusBadge status={row.status} />
                       </td>
                       <td>
+                        <div style={{ display: "grid", gap: "4px" }}>
+                          <span style={{ fontWeight: 700, color: "#1e1b4b" }}>
+                            {quantity(row.observed_sold)} đã bán{" "}
+                            <span className="muted" style={{ fontWeight: 500 }}>
+                              / Tham chiếu {quantity(row.reference_sold)}
+                            </span>
+                          </span>
+                          <div>
+                            <Badge
+                              tone={
+                                row.sales_gap === null
+                                  ? "gray"
+                                  : Number(row.sales_gap) < 0
+                                    ? "red"
+                                    : "green"
+                              }
+                            >
+                              {row.sales_gap === null
+                                ? "Chưa đủ căn cứ"
+                                : `${Number(row.sales_gap) > 0 ? "+" : ""}${quantity(row.sales_gap)} đơn vị`}
+                            </Badge>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
                         <Link
-                          className="button subtle small"
+                          className="button primary small"
                           href={`/user/analysis?product=${row.id}&analysis=${row.analysis_id}`}
                           aria-label={`Xem phân tích ${row.name}`}
                         >
-                          <Icon name="eye" size={16} />
-                          Phân tích
+                          Xem cách cải thiện
+                          <Icon name="arrow" size={14} />
                         </Link>
                       </td>
                     </tr>

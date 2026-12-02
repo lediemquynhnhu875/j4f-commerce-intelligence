@@ -143,26 +143,26 @@ Path: `data/processed/clean_products.csv`
 
 Required fields:
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `product_id` | string | Stable product identifier |
-| `product_name` | string | Normalized display name |
-| `seller_id` | string | Seller identifier used for grouped model splits |
-| `brand` | string | Normalized brand |
-| `category_raw` | string | Original category value |
-| `product_type` | string | Normalized taxonomy label |
-| `price` | number | Current product price |
-| `original_price` | number/null | Price before discount, when available |
-| `discount_rate` | number/null | Normalized discount rate |
-| `rating_average` | number/null | Snapshot average rating |
-| `review_count` | integer | Snapshot review count |
-| `quantity_sold` | integer | Observed sales in the source snapshot |
-| `has_video` | boolean/null | Whether a product video is present |
-| `image_count` | integer/null | Number of product images |
-| `description_length` | integer/null | Normalized description length |
-| `data_quality_issue` | string | `none` or an auditable data issue |
-| `valid_for_model` | boolean | Whether essential fields are valid for peer/model logic |
-| `taxonomy_version` | string, v2 outputs | Version of the taxonomy used to assign product type |
+| Field                | Type               | Meaning                                                 |
+| -------------------- | ------------------ | ------------------------------------------------------- |
+| `product_id`         | string             | Stable product identifier                               |
+| `product_name`       | string             | Normalized display name                                 |
+| `seller_id`          | string             | Seller identifier used for grouped model splits         |
+| `brand`              | string             | Normalized brand                                        |
+| `category_raw`       | string             | Original category value                                 |
+| `product_type`       | string             | Normalized taxonomy label                               |
+| `price`              | number             | Current product price                                   |
+| `original_price`     | number/null        | Price before discount, when available                   |
+| `discount_rate`      | number/null        | Normalized discount rate                                |
+| `rating_average`     | number/null        | Snapshot average rating                                 |
+| `review_count`       | integer            | Snapshot review count                                   |
+| `quantity_sold`      | integer            | Observed sales in the source snapshot                   |
+| `has_video`          | boolean/null       | Whether a product video is present                      |
+| `image_count`        | integer/null       | Number of product images                                |
+| `description_length` | integer/null       | Normalized description length                           |
+| `data_quality_issue` | string             | `none` or an auditable data issue                       |
+| `valid_for_model`    | boolean            | Whether essential fields are valid for peer/model logic |
+| `taxonomy_version`   | string, v2 outputs | Version of the taxonomy used to assign product type     |
 
 Taxonomy v2 (`v2-unisex-description`) adds eight labels: `sandal unisex`,
 `sandal khác`, `giày lười unisex`, `giày lười khác`, `boots unisex`, `boots khác`,
@@ -180,34 +180,75 @@ Path: `data/processed/product_scores.csv`
 
 Required fields:
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `product_id` | string | Joins to the clean product table |
-| `peer_count` | integer | Number of valid comparable products |
-| `peer_ids` | JSON string | Ordered comparable-product identifiers |
-| `peer_quality_reason` | string | Empty when valid; otherwise explains insufficient peer evidence |
-| `observed_sales` | integer | Observed quantity sold |
-| `reference_sales` | number/null | Expected sales under the reference model |
-| `prediction_lower` | number/null | Lower reference interval bound |
-| `prediction_upper` | number/null | Upper reference interval bound |
-| `opportunity_score` | number/null | Priority score; larger means higher priority |
-| `status` | enum | One of the approved product statuses |
-| `evidence` | JSON string | Facts used to explain the status |
-| `recommendations` | JSON string | Suggested actions linked to evidence |
-| `model_version` | string | Reproducible scoring version |
-| `scoring_rules_version` | string | Status/action rule version, separate from model training |
-| `scored_at` | ISO 8601 string | Scoring timestamp |
-| `status_reason` | string | Stable reason code for the selected status |
-| `status_label_vi` | string | Vietnamese display label for the stable status |
-| `status_explanation_vi` | string | Human-readable explanation of the observed/reference comparison |
-| `analysis_is_hypothesis` | boolean | Always true for this snapshot-based rule engine |
-| `analysis_limitations_vi` | string | Snapshot, taxonomy/peer and non-causal interpretation limitations |
+| Field                     | Type            | Meaning                                                           |
+| ------------------------- | --------------- | ----------------------------------------------------------------- |
+| `product_id`              | string          | Joins to the clean product table                                  |
+| `peer_count`              | integer         | Number of valid comparable products                               |
+| `peer_ids`                | JSON string     | Ordered comparable-product identifiers                            |
+| `peer_quality_reason`     | string          | Empty when valid; otherwise explains insufficient peer evidence   |
+| `observed_sales`          | integer         | Observed quantity sold                                            |
+| `reference_sales`         | number/null     | Expected sales under the reference model                          |
+| `prediction_lower`        | number/null     | Lower reference interval bound                                    |
+| `prediction_upper`        | number/null     | Upper reference interval bound                                    |
+| `opportunity_score`       | number/null     | Priority score; larger means higher priority                      |
+| `status`                  | enum            | One of the approved product statuses                              |
+| `evidence`                | JSON string     | Facts used to explain the status                                  |
+| `recommendations`         | JSON string     | Suggested actions linked to evidence                              |
+| `model_version`           | string          | Reproducible scoring version                                      |
+| `scoring_rules_version`   | string          | Status/action rule version, separate from model training          |
+| `scored_at`               | ISO 8601 string | Scoring timestamp                                                 |
+| `status_reason`           | string          | Stable reason code for the selected status                        |
+| `status_label_vi`         | string          | Vietnamese display label for the stable status                    |
+| `status_explanation_vi`   | string          | Human-readable explanation of the observed/reference comparison   |
+| `analysis_is_hypothesis`  | boolean         | Always true for this snapshot-based rule engine                   |
+| `analysis_limitations_vi` | string          | Snapshot, taxonomy/peer and non-causal interpretation limitations |
 
 Scoring emits `product_scores.summary.json` beside the CSV with all six status
 counts (including zero counts), reason/action counts, score timestamp and model
 versions. Recommendations are JSON arrays of objects containing `rule_id`, `evidence`,
 `hypothesis`, `action` and `validation_needed`; evidence arrays use finite numbers
-or JSON null. Missing model predictions do not silently become baseline estimates.
+or JSON null.
+
+**Recommendation order is meaningful (2026-11-18).** The array is sorted by
+**evidence tier first, then by the product's relative gap** to its peer
+reference on the attribute each rule inspects.
+
+Four tiers, set in `ml/src/scoring/status.py` from the what-if measurements in
+`docs/verification/ws3-ws4-findings.md`:
+
+| Tier | Rules | Why |
+| --- | --- | --- |
+| `precondition` | `review_visibility_and_stock` | An unfindable or out-of-stock listing makes every other lever moot |
+| `supported` | `review_price_positioning` | Price -> peer median raises the reference for 92.0% of products |
+| `unmeasured` | `consider_product_video`, `review_quality_feedback` | Model A has no lever for these, so no scenario can be run |
+| `unsupported` | `add_product_images`, `improve_product_description` | Measured as inert: images 50.6% up / 45.5% down, median +0.00 |
+
+An `unsupported` rule therefore never leads the list, whatever its gap, and its
+`validation_needed` carries a sentence saying this snapshot shows no link
+between that attribute and sales. The rules are **not** removed: the gap each
+reports is real, and absence of evidence is not evidence of absence. Measured
+over the snapshot, 0 of 27,153 recommendation lists violate the tier order, and
+price precedes images in all 6,249 products where both fire. That is a ranking by how far the product sits from
+its comparison group, **not** by predicted sales impact, which the snapshot
+cannot support. Consumers must preserve array order: `improvement_actions` rows
+are inserted in array order and read back with `ORDER BY id`, so the ranking
+survives the import. A consumer showing only the first few recommendations is
+showing the largest measured gaps.
+
+`action` carries this product's own figures (current value, peer reference and
+the difference between them), so it differs per product rather than repeating a
+fixed sentence per rule. **One documented exception:**
+`improve_product_description` quotes no character target, because the snapshot's
+`description` field is a preview capped near 200 characters (every value ends in
+an ellipsis), so both the product's length and the peer median are floored by
+the collection rather than by the listings. The gap still drives the rule's
+firing and its rank; only the figure is withheld from the text. A
+`description_length` at or below 5 means the source held no description at all
+and the wording says so. It remains capped at 255 characters to fit
+`improvement_actions.title`; the longest string measured over the 41,576-product
+snapshot is 174 characters. The object keys are unchanged, so the backend
+`suggestion` schema in `backend/src/server/ml-sample.ts`, which is `.strict()`,
+still accepts the payload without modification. Missing model predictions do not silently become baseline estimates.
 Baseline mode must be explicitly selected and uses `peer-baseline-v1`.
 Missing peer/model/observed-sales basis clears the primary reference and interval
 fields. Feedback-only insufficiency retains valid reference fields and may emit
@@ -302,6 +343,10 @@ successful run and 200 when replaying the same key and snapshot, with
 `{data:{id,status,reused}}`. Snapshot changes cause 409. Failed calls return
 controlled 4xx/5xx responses without a saved result. Any existing product
 analysis remains available. Import preview and commit do not invoke ML.
+The backend bounds the ML call at 90 seconds. Upstream 401 maps to HTTP 502
+with `ML_AUTH_FAILED`, upstream 403 maps to HTTP 503 with `ML_UNAVAILABLE`,
+and an expired inference wait maps to HTTP 504 with `ML_TIMEOUT`. The frontend
+proxy bounds the analysis call at 165 seconds.
 
 Backend sends a separate, bearer-authenticated `POST /v1/infer` request with
 `schema_version: "sellens-inference-v1"`. Allowed product fields are name,
@@ -344,6 +389,20 @@ job tracking exists. Detailed customer product/category/analysis/action routes
 return 403 for Admin. Correct-password suspended login returns
 `403 ACCOUNT_SUSPENDED`; wrong credentials remain 401.
 
+## Store-owner product archive
+
+`DELETE /api/v1/products/:id` is owner-scoped and sets `products.archived_at`.
+A repeated request returns the same success for the owning active store.
+`GET /api/v1/products` lists active products by default and accepts `archived=true`
+for archived products. Direct product and saved history reads remain owner-scoped.
+
+Archived products are excluded from active store counts, overview priorities
+and suggestion cards. Their original analyses, suggestions and work history
+are retained. Archived products cannot be edited, analyzed again or assigned
+new work. A reimport with an archived SKU creates a new active record; only
+active records participate in matching. Apply migration 007 before backend
+deployment.
+
 ## Saved analysis timeline — 2026-11-18
 
 The Analysis page uses the existing owner-scoped
@@ -355,7 +414,6 @@ valid observation. The selected analysis controls the evidence and actions.
 The page defaults to the newest result within the active range. Date filters
 are inclusive in Asia/Ho_Chi_Minh, from the most recent June 1 through the
 current date by default. Explicit analysis IDs select results within that range.
-
 
 ## Store-scoped workspace reads
 
@@ -371,8 +429,7 @@ current date by default. Explicit analysis IDs select results within that range.
   days are inclusive. Timeline order is `analyzed_at DESC, id DESC`.
 - `GET /api/v1/products/:id/analyses/:analysisId` returns the matching
   `{analysis, actions}` only when the product belongs to the authenticated
-  active store and the analysis belongs to the product. Unavailable IDs return
-  404. Admin is denied access to these owner routes.
+  active store and the analysis belongs to the product. Unavailable IDs return 404. Admin is denied access to these owner routes.
 - `GET /api/v1/products?view=catalog` returns the requested page and total
   after applying name/code search, category, latest status and the concluded
   filter. The server supports default concluded-first ordering, price
@@ -380,7 +437,6 @@ current date by default. Explicit analysis IDs select results within that range.
   Each row exposes product table fields, `latest_status`, `product_type`,
   and `action_titles`. The response also includes `undecided_count` in
   the current product search/category scope before status filtering.
-
 
 ## Admin pagination and reporting
 
@@ -398,7 +454,6 @@ current date by default. Explicit analysis IDs select results within that range.
   `recent`, and configuration includes `versions`. Omitting the view
   returns the full aggregate contract. These endpoints require active Admin
   authorization.
-
 
 ## Current store statistics
 
@@ -420,7 +475,6 @@ current date by default. Explicit analysis IDs select results within that range.
   roll back together. The Admin store endpoint uses the same saved counts
   for both sort directions and keeps its existing pagination contract.
 
-
 ## Paginated suggestion cards
 
 - `GET /api/v1/actions?view=cards&page=1&limit=20` scopes the results to the
@@ -436,6 +490,17 @@ current date by default. Explicit analysis IDs select results within that range.
   the add-work dialog. Optional search matches product name or analysis ID.
   The default action and analysis endpoints retain their existing contracts.
 
+## Workspace and Admin notifications
+
+- `GET /api/v1/workspace/notifications` is owner-scoped (`reviewer` only; Admin
+  receives `403 STORE_DATA_PRIVATE`) and returns `{declined, pending_reanalysis,
+completed, ml_configured}` derived from persisted store analyses and active
+  products (`archived_at IS NULL`). `declined` compares the latest saved
+  analysis against the immediately preceding saved analysis; `pending_reanalysis`
+  flags unanalyzed products or products updated after their latest analysis.
+- `GET /api/v1/admin/notifications` requires active Admin authorization and
+  returns aggregate `{ml_configured, suspended_accounts, recent_batches}`
+  without disclosing individual customer products or suggestions.
 
 ## Integrated offline and compatibility contracts
 
@@ -463,7 +528,6 @@ existing analyses or divergent hypotheses stop ingestion. No existing record is
 overwritten. New product category_id remains null until category mapping is agreed.
 Peer source IDs stay in comparison_json; peer-detail endpoints are not added.
 
-
 ## Catalog page API (2026-11-17)
 
 GET /api/v1/products/catalog is a store-owner-only listing view. It is declared
@@ -489,7 +553,6 @@ and analysis eligibility are never recomputed by the catalog API.
 
 Frontend /user/products requests only page data. Export explicitly covers the
 current page. Other screens and full exports are outside this scoped change.
-
 
 ## Bounded User workspace APIs (2026-11-17)
 
@@ -522,7 +585,57 @@ text are never recomputed by these read APIs. The frontend audit requests existi
 and expected_updated_at/rejection-reason rules. Kanban is a paged view. Exports
 cover only labelled aggregate/profile/page scope, not unbounded collections.
 
-
 Source checksum is part of saved-analysis reuse identity. Other-source analyses
 and their audited actions remain immutable historical versions. Category/media
 enrichment changes display metadata only, never frozen model inputs.
+
+## Retraining observation export (proposal, 2026-11-26)
+
+The scheduled retraining job (`ml/src/retrain/`, see [retrain automation](../ml/retrain-automation.md))
+reads verified sales observations through a read-only view `ml_training_observations`. The
+view and its source table (proposed `product_sales_observations`) are backend-owned and not yet
+created. One row per verified observation; older observations stay in the table:
+
+| Column                                                                                                                                                              | Meaning                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `store_id`, `sku`                                                                                                                                                   | Application store and the store's SKU; together identify a product                           |
+| `source_product_id`                                                                                                                                                 | Corpus product ID (`SP-` prefix allowed) when the product came from the snapshot, else blank |
+| `observed_at`                                                                                                                                                       | When the store recorded the cumulative sales (ISO 8601, required)                            |
+| `verified_at`                                                                                                                                                       | When an Admin approved the import batch (required; unverified rows must not appear)          |
+| `quantity_sold`                                                                                                                                                     | Cumulative sales at `observed_at`, non-negative integer                                      |
+| `currency`                                                                                                                                                          | `VND`; other currencies are dropped                                                          |
+| `product_name`, `description`, `category_raw`, `brand`, `fulfillment_type`, `price`, `original_price`, `rating_average`, `review_count`, `image_count`, `has_video` | Listing state at `observed_at`                                                               |
+| `import_batch_id`                                                                                                                                                   | Approved import batch                                                                        |
+
+The job keeps the latest observation per (`store_id`, `sku`). A product with a corpus
+`source_product_id` replaces its snapshot row and keeps the snapshot seller for seller-grouped
+evaluation; other products get `product_id = store-<store_id>-<sku>` and `seller_id = store:<store_id>`.
+No API field, column or status of the running application changes.
+
+ML inference addition (2026-11-26): `/v1/infer` may now return 200 for a corpus `source_product_id`
+when the bundle carries out-of-fold predictions and the listing inputs are unchanged (same response
+fields). A corpus product with changed listing inputs returns HTTP 409 with detail
+`CORPUS_LISTING_CHANGED`; the existing `PRODUCT_IN_MODEL_CORPUS` remains for bundles without the file.
+
+## Self-registration, Google OAuth, and Email OTP flows (2026-11-29)
+
+Migration `008_auth_google_otp.sql` adds `users.google_sub`, `users.email_verified_at`,
+`sellens_email_otps`, and `sellens_google_prefills`:
+
+- Public routes on `/api/v1/auth/*`: `GET auth/providers`, `GET auth/google/url`,
+  `POST auth/google/callback`, `GET auth/google/prefill`, `POST auth/register/request-otp`,
+  `POST auth/register/verify-otp`, `POST auth/password/forgot`,
+  `POST auth/password/verify-otp`, and `POST auth/password/reset`. The existing
+  `auth/providers` field `smtp_enabled` reports whether an OTP email transport
+  has credentials configured. It includes SMTP, Gmail API, and Brevo HTTPS delivery.
+- Self-registered accounts always receive role `reviewer` (mapped to API role `user`)
+  and one active assigned `stores` row (auto-created by trigger and updated with the
+  chosen `store_name`) only after verifying the 6-digit Email OTP. OTP verification
+  returns `{ activated: true, account }` without issuing a session cookie so the user
+  authenticates via Login afterward. OTPs expire in 10 minutes, enforce a 45-second
+  resend cooldown, and lock after 5 invalid attempts.
+- Next.js `/api/auth/google/callback` exchanges the Google code server-side, sets the
+  HttpOnly `sellens-session` cookie directly on existing active-account login (`403`
+  `ACCOUNT_NOT_REGISTERED` if the Google account has not registered yet), or redirects
+  to `/login?tab=register&google_prefill=...` during registration so Google profile
+  details pre-fill the form without exposing `CLIENT_SECRET` or Gmail SMTP credentials.

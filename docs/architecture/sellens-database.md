@@ -1,6 +1,6 @@
 # Cơ sở dữ liệu Sellens hiện tại
 
-Tài liệu đối chiếu schema `public` trên Neon với mã nguồn nhánh `remove_demo`. Neon ghi nhận các migration `001_shared_catalog` đến `005_store_stats`, gồm cả `003_product_media`. Phần API bên dưới mô tả mã nguồn trong repo. [Sơ đồ đề xuất trước đây](sellens-multi-store.dbml) · [Migration tổng hợp 005](../../backend/db/migrations/005_store_stats.sql)
+Sơ đồ mô tả schema `public` trên Neon đến migration `007_archive_products`. Hai migration gần nhất bổ sung hỗ trợ đọc ảnh và video từ dữ liệu nhập và lưu trữ sản phẩm khi xóa khỏi danh mục. [Migration 006](../../backend/db/migrations/006_product_import_media.sql) · [Migration 007](../../backend/db/migrations/007_archive_products.sql)
 
 ## Sơ đồ quan hệ
 
@@ -47,6 +47,7 @@ erDiagram
         numeric price
         bigint quantity_sold
         timestamptz observed_at
+        timestamptz archived_at
     }
     ANALYSIS_RUNS {
         bigint id PK
@@ -111,13 +112,13 @@ erDiagram
 | `users` | Tài khoản, vai trò, trạng thái hoạt động và mật khẩu đã băm. Chỉ mục duy nhất trên `lower(email)` phục vụ tra cứu email đăng nhập. |
 | `stores` | Hồ sơ cửa hàng và chủ sở hữu. `owner_user_id` liên kết tới `users.id`. Trigger chặn đổi chủ cửa hàng và chặn đổi `store_id` của sản phẩm đã lưu. |
 | `categories` | Danh mục dùng chung theo `code`, ví dụ giày hoặc túi. Sản phẩm có thể chưa phân loại. |
-| `products` | Dữ liệu sản phẩm hiện tại theo cửa hàng, gồm giá, số bán quan sát, đánh giá, ảnh và video. `source_system` và `source_product_id` hỗ trợ đối chiếu dữ liệu nguồn. `imported_by` ghi tài khoản nhập nếu có. `quantity_sold` có thể rỗng khi dữ liệu nguồn chưa cung cấp. |
+| `products` | Dữ liệu sản phẩm hiện tại theo cửa hàng, gồm giá, số bán quan sát, đánh giá, ảnh và video. `source_system` và `source_product_id` hỗ trợ đối chiếu dữ liệu nguồn. `imported_by` ghi tài khoản nhập nếu có. `quantity_sold` có thể rỗng khi dữ liệu nguồn chưa cung cấp. `image_urls` lưu mảng URL ảnh, `video_url` lưu URL video. `archived_at` rỗng khi sản phẩm còn trong danh mục và ghi thời điểm lưu trữ khi xóa khỏi danh mục. |
 | `analysis_runs` | Thông tin một đợt nhập kết quả phân tích, gồm `run_key`, dấu vân tay dữ liệu nguồn và tập mẫu, manifest, thời điểm chấm và thời điểm nhập. Một đợt nhập offline có thể chứa kết quả của nhiều sản phẩm. Tác vụ ML theo yêu cầu tạo một đợt cho mỗi sản phẩm, với khóa yêu cầu trong `run_key`, dấu vân tay đầu vào trong `source_sha256` và dấu vân tay đầu ra trong `selection_sha256`. |
 | `product_analyses` | Mỗi dòng là một kết quả phân tích của một sản phẩm. Lưu mức tham chiếu, chênh lệch, trạng thái, phiên bản và các JSON cố định tại thời điểm chạy. `run_id` và `analyzed_by` có thể rỗng. Cặp `(run_id, product_id)` duy nhất khi có `run_id`. Phân tích lại tạo mốc mới. |
 | `improvement_actions` | Đề xuất và công việc của một lần phân tích. Lưu nội dung gốc trong `original_suggestion_json`, phần theo dõi ở `status`, `assigned_to`, ghi chú và thời hạn. `assigned_to` và `created_by` tham chiếu `users` khi có. Chỉ mục duy nhất theo `(analysis_id, rule_id)` áp dụng cho đề xuất ML có `origin = 'ml_rule'`. |
 | `action_history` | Nhật ký thêm mới của công việc, gồm sự kiện, người thao tác trong `changed_by`, thời điểm và JSON trước/sau. API ghi nhật ký cùng giao dịch với thao tác công việc. |
-| `store_stats` | Một dòng số liệu hiện tại mỗi cửa hàng, gồm tổng sản phẩm, tổng kết quả đã lưu, số sản phẩm đã phân tích, có tham chiếu, cần rà soát, các số đếm đề xuất và phân bố JSON theo danh mục hoặc trạng thái. |
-| `store_current_analysis` | Một dòng tóm tắt hiện tại cho mỗi sản phẩm đã phân tích. Lưu ID mốc mới nhất, thời điểm, trạng thái, điểm ưu tiên và số đề xuất thuộc mốc đó để cập nhật số đếm và đọc danh sách ưu tiên. |
+| `store_stats` | Một dòng số liệu mỗi cửa hàng. Tổng sản phẩm, số đếm đề xuất và phân bố hiện tại tính trên sản phẩm còn trong danh mục. `saved_analysis_count` vẫn tính kết quả của sản phẩm đã lưu trữ. |
+| `store_current_analysis` | Một dòng tóm tắt hiện tại cho mỗi sản phẩm còn trong danh mục đã phân tích. Lưu ID mốc mới nhất, thời điểm, trạng thái, điểm ưu tiên và số đề xuất thuộc mốc đó để cập nhật số đếm và đọc danh sách ưu tiên. |
 
 Neon còn có sáu bảng vận hành:
 
@@ -135,9 +136,10 @@ Trạng thái phân tích lưu theo hai phiên bản `legacy_v1` và `ml_v2`. Tr
 ## Các luồng ghi dữ liệu
 
 1. **Tạo tài khoản và cửa hàng.** Trigger `user_store` tạo cửa hàng cho vai trò `reviewer`. Khi cửa hàng được tạo, `init_store_stats` khởi tạo số đếm bằng 0.
-2. **Import sản phẩm.** Backend lấy cửa hàng đang hoạt động từ phiên đăng nhập, khóa cửa hàng trong giao dịch import và đối chiếu mã sản phẩm trong phạm vi đó. Thêm mới tăng `product_count`. Sửa dữ liệu của sản phẩm đã có giữ nguyên tổng. Đổi danh mục chuyển một đơn vị giữa hai nhóm danh mục.
+2. **Import sản phẩm.** Backend lấy cửa hàng đang hoạt động từ phiên đăng nhập, khóa cửa hàng trong giao dịch import và đối chiếu mã với sản phẩm còn trong danh mục của cửa hàng đó. Thêm mới tăng `product_count`. Sửa dữ liệu của sản phẩm đã có giữ nguyên tổng. Đổi danh mục chuyển một đơn vị giữa hai nhóm danh mục.
 3. **Lưu kết quả phân tích.** Snapshot đầu vào, bằng chứng và dữ liệu so sánh được ghi vào `product_analyses`. Trigger xét thứ tự `analyzed_at DESC, id DESC` để duy trì mốc mới nhất. Nhập một mốc cũ làm tăng tổng số kết quả đã lưu. Mốc hiện tại chỉ đổi khi mốc được nhập xếp mới hơn, hoặc khi thao tác bảo trì hợp lệ xóa mốc hiện tại.
-4. **Cập nhật đề xuất.** Thay đổi trạng thái công việc cập nhật số đếm trong cùng giao dịch. Tổng quan đếm công việc từ **mốc mới nhất của mỗi sản phẩm**. `open_suggestion_count` gồm `proposed`, `accepted` và `in_progress`. `pending_review_count` chỉ đếm `proposed` ở các mốc mới nhất. `proposed_count` dùng ở thanh bên, đếm `proposed` từ mọi mốc của cửa hàng.
+4. **Cập nhật đề xuất.** Thay đổi trạng thái công việc cập nhật số đếm trong cùng giao dịch. Tổng quan đếm công việc từ **mốc mới nhất của mỗi sản phẩm**. `open_suggestion_count` gồm `proposed`, `accepted` và `in_progress`. `pending_review_count` chỉ đếm `proposed` ở các mốc mới nhất. `proposed_count` dùng ở thanh bên, đếm `proposed` từ mọi mốc của các sản phẩm còn trong danh mục của cửa hàng.
+5. **Xóa khỏi danh mục.** Backend ghi `products.archived_at`. Trigger bỏ dòng tương ứng khỏi `store_current_analysis` và cập nhật số liệu hiện tại trong `store_stats`. Các dòng trong `product_analyses`, `improvement_actions` và `action_history` vẫn được giữ.
 
 Migration 005 tính số liệu ban đầu từ dữ liệu gốc. Từ đó, các trigger ghi phần chênh lệch vào dòng tổng hợp của cửa hàng. Hai thao tác ghi cần cập nhật cùng dòng số liệu sẽ lần lượt lấy khóa dòng. Nếu giao dịch bị hoàn tác, số đếm và thao tác gốc cùng quay về trạng thái trước đó. [Import](../../backend/src/server/services/imports.ts) · [Migration 005](../../backend/db/migrations/005_store_stats.sql)
 

@@ -1,6 +1,256 @@
 # Project State and Handoff
 
-Updated: 2026-11-25 (Asia/Saigon).
+Updated: 2026-12-02 (Asia/Saigon).
+
+## Team Role Swap (Như ↔ Nhung) and README Live App Link - 2026-12-02
+
+Requested by user on `docs/repo-restructure` (uncommitted). Swapped Như and
+Nhung across project ownership documents so Lê Diễm Quỳnh Như owns **Data
+Science · ML** (`ml/`, `data/` with Mai, model integration with Mai) and Trần
+Thị Hoàng Nhung owns **Product · QA · Demo** (`docs/`, product scope, QA, human
+evaluation, reports, and demo), updated Nhung's full name in `README.md`, and
+added the team's live Vercel web app link
+(`https://j4f-commerce-intelligence.vercel.app/`) to the top of `README.md`.
+
+- Files changed: `README.md`, `AGENTS.md`,
+  `docs/decisions/0002-planning-scope-and-ownership.md`,
+  `docs/rules/repository-structure.md`, `docs/CURRENT_STATE.md`.
+- Note: Historical proposed task owners inside `docs/PROJECT_BACKLOG.md` and
+  `specs/` were not rewritten.
+- Verification: checked `git diff` across all modified files. Live Vercel URL
+  reachability was not checked from the sandboxed terminal.
+
+## Repository Root Cleanup and README Redesign - 2026-12-02
+
+Claude-assisted, requested by Như (docs owner). Branch `docs/repo-restructure`,
+cut from `docs/presentation-script`. Uncommitted: the contributor commits and
+pushes. Moves use `git mv`, with file contents unchanged except link fixes.
+
+- Root `README_*.md` → `docs/release-notes/` (kebab-case names); root
+  `README_*.txt` patch instructions → `docs/release-notes/patches/`;
+  `README_HUONG_DAN_SU_DUNG.md` → `docs/guides/huong-dan-su-dung.md`.
+- Competition PDFs/DOCX/PPTX and the presentation script → `docs/competition/`
+  (`AISC26_Mau_Thuyet_Minh_Du_An (1).docx` renamed `..._ban-2.docx`; it differs
+  from the other copy). Root PNG diagrams → `docs/assets/diagrams/`.
+- New `README.md` in Vietnamese with a banner (`docs/assets/readme/banner.svg`)
+  in the web app's palette, shields.io badges, team, metrics, pipeline, six
+  statuses, Mermaid architecture, tree, quick start and a document map.
+- Links updated in `docs/README.md`, the user guide, and two verification
+  notes; `docs/rules/repository-structure.md` records the new `docs/` folders.
+
+Verification: every relative link in `README.md` resolves to an existing path;
+the banner was rendered in headless Chrome. Not done: rendering on GitHub
+(Mermaid, badges, `[!IMPORTANT]`) and owner review. Open: Nhung's full name is
+missing from the README team table; `frontend/src.zip` and `backend/db.zip`
+are committed archives left in place for their owners (Huy, Mai) to decide.
+
+## Merge of main into feature/ml-taxonomy-and-intervals - 2026-12-02
+
+Claude-assisted, requested by the branch contributor. Merged `origin/main`
+(through PR #27) into the 13 unpushed ML commits on this branch. Conflicts:
+`ml/src/models/reference.py` keeps the branch's public `prepare_features` and
+the returned `lower_bound`, adopts main's `sample_weight` support, and aliases
+`_prepare_features` for main's `ml/src/retrain/` and `ml/src/serving/inference.py`;
+`docs/rules/repository-structure.md` and this file keep both sides' content.
+Verification: `python -m unittest discover -s ml/tests -v` ran 191 tests, OK,
+2 skipped (`test_live_serving` needs `ml/requirements-serve.txt`). Not run:
+FastAPI HTTP serving, backend and frontend checks. Open item: the FastAPI app
+does not yet use the frozen serving bundle from `ml/src/serving/scorer.py`.
+Not pushed.
+
+## OTP email delivery on Render Free
+
+Added Gmail API and Brevo HTTPS delivery for registration and password reset
+on `feat/google_auth`. Render Free blocks the default Gmail SMTP ports.
+Gmail API uses dedicated sender OAuth credentials and refreshes access
+automatically. When Gmail API credentials are omitted, the backend uses
+configured Brevo credentials or SMTP. The existing `smtp_enabled` flag
+covers any configured delivery path. Setup is in `backend/README.md`.
+
+Backend production build, including TypeScript, and all 23 unit tests passed.
+Tests covered Gmail token refresh, message encoding, rejected OAuth, and
+Brevo success and rejection with mocked HTTPS. Live inbox delivery still
+requires sender OAuth or Brevo credentials and a backend deploy.
+
+## Database diagram through migrations 006 and 007
+
+Updated `docs/architecture/sellens-current.dbml` and its schema reference for
+product media fields and `products.archived_at`. The diagram identifies the
+active-product counts and the retained analysis history. Validated the DBML
+with the dbdiagram parser.
+
+## Google OAuth, self-registration with 6-digit Email OTP, and password reset
+
+Added owner self-registration, Google quick login / profile auto-fill, 6-digit
+Email OTP activation, and Email OTP password recovery on `refactor` (keeping
+the original left `.login-story` poster in `live-login.tsx`):
+
+- Added additive migration `backend/db/migrations/008_auth_google_otp.sql`
+  (`users.google_sub`, `users.email_verified_at`, `sellens_email_otps`, and
+  `sellens_google_prefills`) and applied it cleanly via `npm run db:migrate`.
+- Added `backend/src/server/mailer.ts` (`nodemailer` Gmail SMTP delivery reading
+  `SMTP_USER`/`SEED_ADMIN_EMAIL` and `SMTP_PASS`/`PASSWWORD`) and
+  `backend/src/server/auth-flows.ts` with public endpoints under
+  `/api/v1/auth/*` (`providers`, `google/url`, `google/callback`,
+  `google/prefill`, `register/request-otp`, `register/verify-otp`,
+  `password/forgot`, `password/verify-otp`, `password/reset`). Unregistered
+  Google accounts cannot sign in via quick login (`403 ACCOUNT_NOT_REGISTERED`);
+  self-registration activates one `reviewer` user and auto-assigned `stores`
+  row after validating the 6-digit OTP without auto-issuing a session cookie,
+  redirecting back to `/login` so the user authenticates explicitly before
+  entering the workspace; password reset also invalidates active sessions and
+  requires logging in again.
+- Isolated `NotificationCenter` session storage and memory maps per `account.id`
+  (`sellens_analysis_runs_v2:<id>`, cleared on logout) so previous-account run
+  alerts never leak across logins, and added a `"Bạn đã tạo tài khoản thành
+  công!"` welcome notification via both post-OTP registration state and
+  `workspaceNotifications` (`welcome` for newly created empty stores).
+- Updated `frontend/src/components/live-login.tsx` (placing `Đăng nhập nhanh
+  với Google` below the email/password form on Login and `Đăng ký nhanh với
+  Google` at the top of Register for profile auto-fill),
+  `frontend/src/components/auth/otp-input.tsx`,
+  `frontend/src/app/api/auth/google/callback/route.ts`,
+  `frontend/src/app/api/backend/[...path]/route.ts`, and
+  `frontend/src/app/login/page.tsx`; updated `AGENTS.md`,
+  `docs/rules/data-contracts.md`, and `backend/README.md`.
+
+Verification: `npm run db:migrate` applied `008_auth_google_otp`; backend
+`npm run typecheck` and all **21/21** unit tests passed (`tests/unit.test.ts`,
+`ml-sample.test.ts`, `sample-cleanup.test.ts`, `import.test.ts`); frontend
+`npm run lint`, `npx tsc --noEmit`, `npx tsc -p tests/tsconfig.json --noEmit`,
+`npm run build`, and all **31/31** Playwright tests in `frontend/tests/release/`
+passed on the production build with mocked API routes. Live Gmail SMTP email
+delivery and real Google OAuth browser consent round-trip require `GOOGLE_CLIENT_ID`
+and valid runtime secrets in `.env` and remain to be exercised manually by the owner.
+
+## Notification Center, UI clarity, and User/Admin CRUD upgrades
+
+Updated User and Admin interfaces, plain-language business UX, and real
+notification feeds on `refactor` (preserving existing contributor changes and
+the original Sellens palette):
+
+- Simplified navigation labels (`Tổng quan`, `Sản phẩm của tôi`, `Phân tích nguyên nhân`,
+  `Việc cần làm`), removed the sidebar `baseline` box and redundant breadcrumbs/hero
+  padding in favor of compact headers (`.page-header-compact`), and increased body
+  type readability in `frontend/src/app/globals.css`.
+- Redesigned `user/overview.tsx` with a slim `.overview-subbar`, 3 business KPIs
+  (`Sản phẩm cần chú ý ngay`, `Đề xuất chờ bạn duyệt`, `Sản phẩm đang bán tốt`),
+  interactive status/category breakdown links, and a compact 4-column priority
+  table with gradient `Xem cách cải thiện` links to `/user/analysis`.
+- Simplified `user/product.tsx` with quick filter tabs (`role="tablist"`), contextual
+  `.bulk-action-bar` (`Phân tích hàng loạt`, `Xem phân tích đã chọn`, `Bỏ chọn`)
+  shown when rows are checked, and preserved `Xem`, `Sửa`, and `Xóa` per row.
+- Added a horizontal visual benchmark track (`.benchmark-box`) inside the top
+  diagnosis card on `user/analysis.tsx`, kept `AnalysisTimeline` (`Số lượng bán ra
+theo thời gian`) directly followed by the 3-column `.root-cause-grid` (`Nguyên
+nhân chính & Cách khắc phục`) above the evidence table (`Bằng chứng quan sát`),
+  and tucked detailed peer context/JSON metadata inside `<details>`.
+- Simplified `user/suggestion.tsx` by moving status counts onto compact filter
+  tabs (`role="tablist"`) and defaulting to the 3-column active workflow Kanban
+  board (`1. Chờ duyệt`, `2. Đang sửa tin đăng`, `3. Đã hoàn thành`), plus a
+  collapsible footer section for rejected/cancelled items.
+- Added backend endpoints `GET /api/v1/workspace/notifications` (owner-scoped
+  declined-vs-previous analyses, updated/unanalyzed product reminders, and
+  recent live runs) and `GET /api/v1/admin/notifications` (aggregate batches,
+  suspended account count, and ML configuration readiness), documented in
+  `docs/rules/data-contracts.md` and `backend/README.md`.
+- Replaced the static notification modal with an anchored `NotificationCenter`
+  dropdown lazy-loaded on open or workspace mutation, supporting read tracking,
+  filter tabs, ordered single/batch analysis tracking with retry support, and
+  Admin system alerts; removed the technical `CONNECTED` header badge.
+- Added `ProductFormModal` (`Thêm sản phẩm` and per-row `Sửa`), sample CSV
+  download in `ImportProducts`, quick status filter tabs + `Sửa / Đổi MK` modal in
+  `admin/accounts.tsx`, status `Badge` in `admin/stores.tsx`, version highlights in
+  `admin/configuration.tsx`, and removed the two `"—"` placeholder KPI cards from
+  `admin/overview.tsx`.
+
+Verification: backend `npm run typecheck` and all 18 unit tests passed; frontend
+`npm run lint`, `npx tsc --noEmit`, `npx tsc -p tests/tsconfig.json --noEmit`,
+`npm run build`, and all 30 Playwright tests in `frontend/tests/release/` passed
+on the production build using isolated mocked API routes. Live Neon/Render
+integration checks and `backend` `npm run build` (blocked earlier by Windows
+sandbox junction permissions) remain unverified against production data.
+
+## User & Admin buttons, modals, and popups audit
+
+Audited and fixed interactive button and modal/popup behaviors across User and
+Admin screens on `refactor` (preserving existing contributor changes):
+
+- Fixed role-aware notification indicator and modal in `Header` / `LiveShell`:
+  the bell dot now appears only when User has pending proposals (`suggestionCount > 0`),
+  Admin opens a system-activity summary linking to `/admin/monitor` instead of
+  `"0 đề xuất cần duyệt"`, and the secondary button uses `"Để sau"` to avoid
+  duplicate `"Đóng"` accessible names.
+- Guarded `Modal` against duplicate `showModal()` calls and accidental close on
+  drag-out backdrop clicks; added explicit `type="button"` across non-submit
+  buttons in shell, popup, import, catalog, analysis, suggestion, auth, and
+  admin accounts views.
+- Fixed stacked `<dialog>` popups and stale modal errors in `user/suggestion.tsx`
+  and `admin/accounts.tsx`: form errors now render inline (`role="alert"`),
+  closing clears error state, reject/create modals include `"Hủy"` buttons,
+  whitespace-only titles/reasons/names are rejected, and `"Hủy công việc"`
+  prompts `popup.confirm` before irreversible cancellation.
+- Reset the file input value on selection in `ImportProducts` so re-selecting a
+  repaired file with the same filename triggers preview, and added a
+  confirmation prompt when `"Xem phân tích đã chọn"` is clicked with multiple
+  products checked.
+
+Verification: `frontend` ESLint, `npx tsc --noEmit`, `npx tsc -p tests/tsconfig.json --noEmit`,
+`npm run build`, and all 27 Playwright tests in `frontend/tests/release/` passed
+against the production build (using isolated mocked `/api/backend/**` routes).
+Live connected tests against Neon/Render were not run in this session.
+
+## Store-owner product archive
+
+F002/T014 on `refactor` adds **Xóa** to the User catalog and an **Đã lưu trữ**
+filter. Owner-scoped DELETE archives the product. Saved analyses and action
+history remain readable. Current store counts and suggestions exclude archived
+products. Reimporting an archived SKU creates a separate active product.
+
+Migration 007 passed an isolated PostgreSQL-compatible upgrade and API check
+covering owner/Admin access, repeated requests, historical results, counters
+and reimport. The backend's 18 tests, type check and build passed. Frontend
+lint, build and all five workflow tests in Edge passed. Apply migration 007
+before deploying the new backend, then deploy the frontend. Production data
+was not changed.
+
+## Sellens ML deployment follow-up
+
+The team's Model A bundle is live on Render and readiness returned
+`j4f-20261011T181008Z`. The deployed backend connected to PostgreSQL, and a
+store-side screenshot shows a saved insufficient-data result for an unsupported
+household item with zero peers. Local checks on the same deployed bundle
+returned 25 peers each for the demo suitcase and laptop backpack.
+
+The local F004 follow-up extends inference to 90 seconds and the Vercel proxy
+wait for analysis to 165 seconds to accommodate Render Free startup. The
+backend reports upstream authentication and access errors separately and logs
+status codes without request contents or credentials. Local checks validated
+all five real model responses and simulated upstream 401, 403, 500 and timeout.
+The backend's 18 tests, type check and production build passed. Frontend lint,
+production build and a mocked proxy deadline check passed. The new timeout and
+diagnostics still require a deployment and a cold-start retest.
+Updated: 2026-11-26 (Asia/Saigon).
+
+## Automated retraining, ML part (2026-11-26)
+
+Branch `feature/ml-retrain-automation` (from `origin/main` bd6f446, uncommitted; the user commits and
+pushes). Scope agreed with the user: ML job and workflow only; backend/DB (Mai) and frontend (Huy)
+are not touched. Adds `ml/src/retrain/` (training set A', four gates, job runner, workflow template
+`retrain.yml` for `sellens-ml-assets`), `ml/config/retrain.yml` (team thresholds: 100 observations from
+2 stores, 0.01 ROC-AUC, 0.02 RMSLE, 5 pp), optional `sample_weight` in `train_reference_models`
+(store rows weighted `min(1, C/n)`, C = 0.99 quantile of seller size = 138; metrics stay unweighted;
+no weights = unchanged model), the observation export contract in `docs/rules/data-contracts.md`, and
+[retrain automation](ml/retrain-automation.md). Verification: `python3 -m unittest discover -s ml/tests`
+62 tests OK (2 FastAPI tests skipped locally). Local end-to-end job on the real corpus with the v3 bundle
+as champion and 150 synthetic observations from 3 stores (scratchpad only, never released): status
+`ready`, 41,626 rows, all gates passed, largest status shift 0.68 pp, packed ZIP loaded in
+`ServingModel`; a run with no new observations returned `skipped`. Not verified: the workflow on GitHub,
+Neon export, callback, Render switch. Re-scoring after a sales update (decided: option c): bundles carry
+optional `oof_predictions.csv`; `/v1/infer` re-scores unchanged corpus products from it and returns 409
+`CORPUS_LISTING_CHANGED` otherwise. 65 ML tests pass in a venv with FastAPI (HTTP tests included); 500 real
+corpus products re-scored with ignored `ml/artifacts/sellens-ml-v3-oof.zip`: 496 match offline status.
+Deploy the serving code before that bundle. Open: the backend must create `ml_training_observations`.
 
 ## Mai full-data integration merge (2026-11-25)
 
@@ -32,7 +282,6 @@ pending on the contributor's machine; no remote push or cloud mutation occurred.
 - See [merge verification](verification/main-mai-merge.md). Pending: apply patch,
   local smoke checks, merge commit, normal push and deployment. Full image
   coverage, cloud verification and backup remain open.
-
 
 ## Taxonomy v3 head-noun rules
 
@@ -76,6 +325,15 @@ inference checks passed; 51 ML tests passed with serving dependencies. GitHub Re
 [metrics](../ml/reports/metrics/taxonomy_v3.json). All 48 ML tests passed
 (2 skipped); now 50 tests.
 
+Web snapshot v3 (2026-11-25): ignored `data/processed/web_integration/products_full_v3.json`
+(SHA-256 `f4a18668905cf09997913bc1e11d7cc1f1f83f04cbb2b9e6ae07f07aa98f3f1f`) was exported from
+`taxonomy_v3_run_sklearn` with `ml/src/export/web.py` from unmerged branch `feature/ml-media-merge`, then
+merged with the existing 100-sample media file (`verify_merge` passed). 41,576 products, 41,069 suggestions;
+versus v2, 4,206 product types and 2,996 statuses differ (100-sample: 3 and 7). Details in
+`verification_v3.json`. The original `products_full.json` is unchanged. The Neon catalog still holds v2
+analyses: `import:ml-sample`/`import:ml-batch` use fixed v2 run keys and refuse existing products, so a v3
+import needs a new run key (backend owner). Deploy the v3 bundle and the v3 import together.
+
 ## GitHub Release bundle for the ML pilot
 
 The F004 deployment pilot on `refactor` now supports storing the verified model
@@ -88,11 +346,11 @@ private `v2` Release. It was packed with Python 3.13.13 and scikit-learn 1.9.1
 SHA-256: `572c89b57561465a716c61232544042137b05989d6428f4aacfc418bcf3b4de8`.
 The actual bundle passed checksum extraction and local FastAPI readiness and
 inference checks. All 41 ML tests passed on Python 3.13.13. Dependency
-resolution succeeded for x86-64 Linux. Release publication remains pending.
+resolution succeeded for x86-64 Linux.
 
 The Python suite passed all 41 tests. New mocked checks cover asset selection,
-checksum mismatch and keeping the credential off the HTTPS redirect. A real
-private GitHub download and cloud deploy are pending.
+checksum mismatch and keeping the credential off the HTTPS redirect. The
+private GitHub asset was subsequently deployed on Render as noted above.
 
 ## Live Model A deployment pilot
 
@@ -346,14 +604,13 @@ F002 import/catalog and F007 account/system administration on existing dirty
   [cleanup scope and audit](../specs/mock-retirement.md). Earlier entries below
   record historical implementations and verification.
 
-
 ## Agreed Stack and MVP
 
-| Component | Target technology / responsibility |
-| --- | --- |
-| Frontend | Next.js App Router, TypeScript and Tailwind in `frontend/` |
-| Web backend | Next.js / TypeScript in separate `backend/`; store-scoped PostgreSQL REST API |
-| Database | PostgreSQL on Neon with one store per regular User and imported ML results |
+| Component     | Target technology / responsibility                                              |
+| ------------- | ------------------------------------------------------------------------------- |
+| Frontend      | Next.js App Router, TypeScript and Tailwind in `frontend/`                      |
+| Web backend   | Next.js / TypeScript in separate `backend/`; store-scoped PostgreSQL REST API   |
+| Database      | PostgreSQL on Neon with one store per regular User and imported ML results      |
 | Model service | Python/FastAPI reusing `ml/src/`; reconcile service location before integration |
 
 Admin provisions email/password accounts. Each regular User owns one store.
@@ -376,8 +633,8 @@ Python model serving remains pending; no ML/service code was moved or changed.
 | Admin UI | Live overview, saved-result monitor and read-only configuration follow preview layouts; store empty state is honest; account/category/product management preserved |
 | Authentication | Main login uses backend accounts and HttpOnly session proxy; isolated preview login still uses public mock roles |
 | Backend/Neon | Real PostgreSQL REST API, scrypt/Bearer sessions, active/admin checks, pagination, immutable analyses and atomic action audit; see backend verification |
-| Model serving | Live inference unimplemented; PostgreSQL contains imported ML snapshot results alongside synthetic development seeds; viewing saved results requires no model call |
-| ML/data | Prior pipeline results and updated taxonomy/peer code handed off from the AISC 2026 checkout; metrics in `ml/reports/metrics/`. Four synthetic pipeline tests passed in a Python 3.13 virtual environment on 2026-10-11. Independent taxonomy accuracy is 58%, below the 85% gate; full snapshot/model compatibility and serving remain unverified |
+| Model serving | Experimental FastAPI inference in `ml/src/serving/app.py` (from main); `ml/src/serving/bundle.py`/`scorer.py` load a frozen model version and score one unseen product, verified against the batch pipeline on 150 snapshot products, but are not yet wired into the FastAPI app. PostgreSQL still contains imported snapshot results, and viewing saved results requires no model call |
+| ML/data | Full pipeline run on the six-file snapshot (41,576 clean products) on 2026-11-19: taxonomy 87.9% on the 199-row reviewed sample, passing the 85% gate; Model A ROC-AUC 0.698; lower-bound coverage 0.901 against a 0.90 target. 162 ML tests pass. A serving bundle loads and scores one unseen product. Accuracy on products collected later is not established and cannot be, from one snapshot |
 | Human review/release | No human acceptance, independent model review or production readiness claim |
 
 Detailed frontend evidence: [UI verification](verification/sellens-ui-preview.md).
@@ -429,24 +686,264 @@ team ownership roster is unchanged; no other contributor's work was taken over.
 The earlier frontend session retained its dirty `set_up` branch; the backend
 session started clean, fetched remote refs and branched from `origin/main`.
 
-| Feature / task ID | Owner | Branch | Status | Dependencies / notes |
-| --- | --- | --- | --- | --- |
-| F004/T003, T006–T012 deployment-testing amendment | Requesting contributor, Codex-assisted | refactor | Pilot implemented and verified locally | Deploy with the team's trusted artifact and run acceptance on Render, Vercel and Neon |
-| F005 overview and F007 Admin ranking statistics | Requesting contributor, Codex-assisted | remove_demo | Neon migration applied and application verified locally | Deploy both applications and measure end-to-end latency |
-| F007/T004, T007 and T009–T011 Admin page queries | Requesting contributor, Codex-assisted | remove_demo | Implemented and verified locally | Deploy both applications and measure navigation latency |
-| F005/T009–T011 and F002/T014 scoped query optimization | Requesting contributor, Codex-assisted | remove_demo | Implemented and locally verified | Deploy both components and measure end-to-end latency on a larger store |
-| F006/T011 suggestion product thumbnails | Requesting contributor, Codex-assisted | first_demo | Scoped presentation verified | Linked product thumbnail and missing/broken-image fallback; desktop/mobile list/Kanban checks and lint passed; original acceptance unchanged |
-| F001/T002; F001/T014 sidebar presentation correction | Requesting contributor, Codex-assisted | first_demo | Scoped correction verified | Shared CSS heading dimensions fixed; 12 desktop/mobile layout checks and frontend lint passed; original acceptance unchanged |
-| F001/T007; F002/T006; F007/T005 multi-store amendment | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Schema proposal prepared; unapplied, acceptance unchecked | One User owns many stores; explicit legacy assignment and future scoped API/UI required |
-| F001/T012–T015; F002/T014; F004/T012; F005/T007/T009; F006/T011; F007/T007/T009/T011 amendment | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Connected shared-catalog UI verified; original acceptance unchecked | Later direct request authorizes integration; stores/ML jobs/config writes unsupported |
-| F001/T007–T011; F002/T006/T011/T013; F004/T004/T011; F007/T004–T006/T008 amendment | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Shared-catalog backend verified; original acceptance unchecked | Supplied schema supersedes store plan for this backend; frontend/model integration excluded |
-| F001/T001 | Requesting contributor, Codex-assisted | set_up | Complete | Existing frontend setup verified locally; shared Node LTS baseline still needs review |
-| F001/T002 | Requesting contributor, Codex-assisted | set_up | Complete | Both synthetic role shells and responsive layout verified |
-| F006/T001 | Requesting contributor, Codex-assisted | set_up | Complete, mock only | Evidence-preserving accept/reject and required reason verified |
-| F001/T003–T004 | Requesting contributor, Codex-assisted | set_up | Partial, unchecked | Navigation/login/pending/failure/logout/role-denial built; explicit expired/unassigned fixtures remain |
-| F002/T002; F005/T001–T002; F007/T001 | Requesting contributor, Codex-assisted | set_up | Partial, unchecked | Visual implementation exists; loading/error states, wireframe artifacts and contract reviews remain |
+| Feature / task ID                                                                              | Owner                                  | Branch                   | Status                                                              | Dependencies / notes                                                                                                                         |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| F002/T014 product archive amendment                                                            | Requesting contributor, Codex-assisted | refactor                 | Implemented and verified locally                                    | Apply migration 007 before backend deploy; deploy the catalog frontend                                                                       |
+| F004/T003, T006–T012 deployment-testing amendment                                              | Requesting contributor, Codex-assisted | refactor                 | Pilot implemented and verified locally                              | Deploy with the team's trusted artifact and run acceptance on Render, Vercel and Neon                                                        |
+| F005 overview and F007 Admin ranking statistics                                                | Requesting contributor, Codex-assisted | remove_demo              | Neon migration applied and application verified locally             | Deploy both applications and measure end-to-end latency                                                                                      |
+| F007/T004, T007 and T009–T011 Admin page queries                                               | Requesting contributor, Codex-assisted | remove_demo              | Implemented and verified locally                                    | Deploy both applications and measure navigation latency                                                                                      |
+| F005/T009–T011 and F002/T014 scoped query optimization                                         | Requesting contributor, Codex-assisted | remove_demo              | Implemented and locally verified                                    | Deploy both components and measure end-to-end latency on a larger store                                                                      |
+| F006/T011 suggestion product thumbnails                                                        | Requesting contributor, Codex-assisted | first_demo               | Scoped presentation verified                                        | Linked product thumbnail and missing/broken-image fallback; desktop/mobile list/Kanban checks and lint passed; original acceptance unchanged |
+| F001/T002; F001/T014 sidebar presentation correction                                           | Requesting contributor, Codex-assisted | first_demo               | Scoped correction verified                                          | Shared CSS heading dimensions fixed; 12 desktop/mobile layout checks and frontend lint passed; original acceptance unchanged                 |
+| F001/T007; F002/T006; F007/T005 multi-store amendment                                          | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Schema proposal prepared; unapplied, acceptance unchecked           | One User owns many stores; explicit legacy assignment and future scoped API/UI required                                                      |
+| F001/T012–T015; F002/T014; F004/T012; F005/T007/T009; F006/T011; F007/T007/T009/T011 amendment | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Connected shared-catalog UI verified; original acceptance unchecked | Later direct request authorizes integration; stores/ML jobs/config writes unsupported                                                        |
+| F001/T007–T011; F002/T006/T011/T013; F004/T004/T011; F007/T004–T006/T008 amendment             | Requesting contributor, Codex-assisted | feature/backend-neon-mvp | Shared-catalog backend verified; original acceptance unchecked      | Supplied schema supersedes store plan for this backend; frontend/model integration excluded                                                  |
+| F001/T001                                                                                      | Requesting contributor, Codex-assisted | set_up                   | Complete                                                            | Existing frontend setup verified locally; shared Node LTS baseline still needs review                                                        |
+| F001/T002                                                                                      | Requesting contributor, Codex-assisted | set_up                   | Complete                                                            | Both synthetic role shells and responsive layout verified                                                                                    |
+| F006/T001                                                                                      | Requesting contributor, Codex-assisted | set_up                   | Complete, mock only                                                 | Evidence-preserving accept/reject and required reason verified                                                                               |
+| F001/T003–T004                                                                                 | Requesting contributor, Codex-assisted | set_up                   | Partial, unchecked                                                  | Navigation/login/pending/failure/logout/role-denial built; explicit expired/unassigned fixtures remain                                       |
+| F002/T002; F005/T001–T002; F007/T001                                                           | Requesting contributor, Codex-assisted | set_up                   | Partial, unchecked                                                  | Visual implementation exists; loading/error states, wireframe artifacts and contract reviews remain                                          |
 
 ## Latest Handoff
+
+### Serving Layer - A Frozen Model Version Can Score One Unseen Product - 2026-11-19
+
+Owner: ML workstream, Claude-assisted. Branch `feature/ml-taxonomy-and-intervals`.
+Not pushed. **No database write, by team decision.** 162 ML tests pass
+(`python -m unittest discover -s ml/tests`, 44 of them new).
+
+Scope, chosen by the requesting contributor: the ML side only. The FastAPI
+service and the web button are not built; they belong to Mai and Huy per
+`docs/rules/repository-structure.md`, and what remains for them is HTTP, not
+modelling.
+
+**What was missing.** `train` saved the fitted estimators and nothing else. A
+loaded estimator cannot answer the product's question, because three of the four
+things needed are properties of the corpus rather than of the product being
+asked about: the calibrated conformal bound (so a reference figure can be
+crossed), the per-product-type retrieval index (the comparison *is* the peer
+group), and the taxonomy classifier (an unseen product has no product type, and
+so no peer group). None of the three was persisted.
+
+| Added | What it does |
+| --- | --- |
+| `ml/src/serving/bundle.py` | Freezes the four pieces under one `model_version`; save/load with a version check and a readable `serving_bundle.json` manifest |
+| `ml/src/serving/scorer.py` | `ProductScorer.score(product)` -> status, reference interval, peer evidence, ranked recommendations. Derives `discount_rate`, `name_length` and `description_length` exactly as `ml/src/data/clean.py` does, so the model sees the scale it was trained on |
+| `ml/src/cli.py` | `build-serving-bundle` and `score-product`; `run-all` now builds the bundle as its last step |
+| `ml/src/models/reference.py` | The calibrated `MondrianLowerBound` now travels in the saved bundle |
+| `ml/src/peers/build.py` | Peer index construction extracted into `fit_type_index` and `select_peers`, so serving retrieves peers through the pipeline's own code instead of a second implementation that could drift |
+
+**Nothing is fitted at request time, by design.** Two identical requests must
+give identical answers; and a later collection of this marketplace is the
+surviving subset of the catalogue, not a refresh of it, so retraining stays a
+reviewed decision. See `docs/decisions/0005-model-automation.md`.
+
+**Verification on the real snapshot.** A full pipeline run on the six-file
+snapshot (41,576 clean products), then `ml/experiments/serving/verify_serving.py`
+over 150 randomly sampled products, `model_version j4f-20261118T184812Z`:
+
+| Question | Result |
+| --- | --- |
+| Same retrieved peer group as the batch pipeline | 149 / 150 (99.3%) |
+| Same status, given the pipeline's stored prediction | 150 / 150 |
+| Same status reason | 150 / 150 |
+| Identical recommendation list | 150 / 150 |
+| Peer medians (price, sales, images, description length) | exact for every product |
+
+Two inputs differ by construction and are reported rather than hidden: the
+final estimators against the pipeline's out-of-fold figures (median gap 0.376
+units, and the final models predict *higher* for only 43.3% of products, so this
+is not a uniform optimism), and `baseline_sold_rate`, which the pipeline
+computes leave-one-out because the product is a member of its own baseline group
+while a served product is not (median 0.0038).
+
+An end-to-end check on a product that is not in the snapshot at all: the
+classifier resolved its type to `balo`, 25 real peers were retrieved at 0.206
+mean similarity, status `performing_well` with interval [0.81, 18.54] against 3
+observed sales, and three recommendations in evidence-tier order - the unmeasured
+video lever first, the two unsupported levers last.
+
+**Taxonomy accuracy, measured on this run.** The `peers` gate reads
+`taxonomy_review_sample.csv`; against the human-reviewed copy in the AISC
+checkout it is **87.9%**, which passes the 85% gate. Per source: 100% for
+`name_priority_rule` (69 rows), 96.8% for `name_rule` (62 rows), **67.6%** for
+`text_classifier` (68 rows) - the expected shape, since the classifier only
+replaces labels where the rules were weakest. The stale 58% claim in
+`ml/README.md` has been corrected.
+
+One of the 200 reviewed rows (`32183606`) is marked incorrect with no corrected
+label. It was **excluded**, not filled in: `AGENTS.md` §3 forbids this pipeline
+completing human review labels. That row is open work for review.
+
+**Two taxonomy artifacts are not the same thing, and earlier figures mixed
+them.** `taxonomy_v2_run/clean_products.csv` in the AISC checkout and a run of
+`ml/config/taxonomy.yml` in this repository produce different source mixes. The
+external file has `name_gender_rule`, `name_context_rule` and `description_rule`
+rows; a repo-config run has none of them, and reclassifies 20,452 products
+(49.2%) rather than 5,472. The previously reported holdout figures were measured
+on the external file and do not describe a repo-config run. The 87.9% above
+does.
+
+A measured claim that held: `build-serving-bundle` refits the taxonomy
+classifier from `clean_products.csv` rather than loading a saved object, because
+`apply` never rewrites the name-rule rows the classifier trains on. On the real
+run the refit reproduced `prepare`'s fit exactly - 20,972 training rows and 54
+labels in both - and a test asserts the equality.
+
+Open items from this round:
+
+| Item | Owner |
+| --- | --- |
+| FastAPI service importing `ml/src/serving/`, plus the data contract addition for its response fields | Mai |
+| The web button that calls it | Huy |
+| Review row `32183606` has no corrected label | Review (Như) |
+| `taxonomy_holdout_file` is empty in the committed config; unset, holdout products train the classifier and the run report says so in words | Whoever runs the pipeline |
+| Model binaries are gitignored and must be distributed outside Git | Team |
+| Branch still unpushed | ML workstream |
+
+### WS3/WS4 Round 2 - Everything Wired Into The Pipeline - 2026-11-18
+
+Owner: ML workstream, Claude-assisted. Branch `feature/ml-taxonomy-and-intervals`.
+Not pushed. **No database write, by team decision.** 118 ML tests pass.
+
+Four team decisions were taken and implemented:
+
+| Decision | Implemented as |
+| --- | --- |
+| Raise the peer threshold | `minimum_mean_peer_similarity` 0.10 -> **0.11**: 85.6% peer relevance, meeting the >=85% target, at a cost of 1,758 products losing their comparison group |
+| Keep the image rule but downrank it | Recommendations now sort by **evidence tier** then gap. `add_product_images` and `improve_product_description` sit last and say in `validation_needed` that this snapshot shows no link to sales |
+| Taxonomy by TF-IDF, no new dependency | `ml/src/taxonomy/classifier.py`, wired into `prepare` |
+| Do not touch the database | Nothing was imported; re-scoring stays a later, reviewed step |
+
+Also wired, having previously existed only as tested modules nothing called:
+
+- **The Mondrian interval is now in training.** Measured on the production path
+  over 41,575 products: lower-bound coverage **90.32%** overall and 90.57% on
+  the evaluation half; mean absolute deviation across probability deciles
+  **9.77 pp -> 1.45 pp**; usable lower bounds **15.1% -> 23.0%**; radius 0.548 to
+  2.286 by stratum instead of 2.114 everywhere; 0 of 10 strata needed the
+  fallback. Model A ROC-AUC unchanged at 0.7012, as expected.
+
+**A correction to the previous entry.** The taxonomy gain reported as
+50.3% -> 71.7% was measured against a stale baseline: the experiment read
+`taxonomy_source` from a private predictions file holding an older run. Against
+the current v2 rules the honest figure is **63.0% -> 69.0%**, because v2 had
+already cut `source_fallback` from a third of the holdout to a ninth.
+`source_fallback` itself still goes 3.0% -> 54.5%.
+
+**New finding:** `name_gender_rule` is now the largest weak source - 79 holdout
+rows at 57.0% - and is deliberately left untouched, because re-routing sources
+by their accuracy on this same holdout is the tuning `AGENTS.md` §3 forbids.
+For WS3.3's fresh holdout and a labelling guide.
+
+**Model automation researched:** `docs/decisions/0005-model-automation.md`
+(proposed). Conclusion: automate **checking, not scheduling**. Scheduled
+retraining is worthless here (static snapshot) and retraining on each new
+collection is harmful (37.3% of products are delisted and 0% of those ever sold,
+so each collection is a different population). The value is a `check` command
+with per-subgroup gates and a metric regression gate, because all four defects
+found this week hid behind passing averages.
+
+Next: push and open a PR. Open decisions unchanged - Như on the empty-status
+presentation, Huy on the work-queue sort, Mai on CI and the input manifest,
+the team on the `check` thresholds and a fresh single-point-in-time collection.
+
+### WS3/WS4 - Interval Fix, Taxonomy Classifier and Ranked Recommendations - 2026-11-18
+
+Owner: requesting contributor (ML workstreams), Claude-assisted.
+Branch: `feature/ml-taxonomy-and-intervals`. Not pushed, not reviewed, not merged.
+Full measurements: [WS3/WS4 findings](verification/ws3-ws4-findings.md).
+
+Changed files:
+- `ml/src/scoring/intervals.py` (new), `ml/tests/test_intervals.py` (new, 12 tests)
+- `ml/src/scoring/whatif.py` (new), `ml/tests/test_whatif.py` (new, 19 tests)
+- `ml/src/scoring/status.py` - `_recommendations` now ranks and carries numbers
+- `ml/src/models/reference.py` - `prepare_features` made public; missing
+  categorical column no longer raises instead of using its documented default
+- `ml/tests/test_scoring.py` - six tests added, none altered
+- `ml/experiments/ws3_ws4/` (new, 14 scripts + README)
+- `docs/rules/data-contracts.md`, `docs/rules/repository-structure.md`
+
+Results:
+- **Reference interval.** The published run used one conformal radius for all
+  41,575 products, which drove the lower bound to zero for 84.9% of them, so the
+  system could not raise an underperformance flag for six products in seven. A
+  one-sided Mondrian bound over predicted-probability deciles cuts mean absolute
+  deviation from the 90% coverage target from 9.77 to 1.58 pp and raises usable
+  lower bounds from 15.1% to 23.3%.
+- **Two empty statuses are correct, not mis-tuned.** Spearman(review_count,
+  quantity_sold) = 0.815 and only 6.41% of products have >=10 reviews, so "sold
+  unusually little" and "has ten reviews" are near-exclusive by construction.
+  Lowering the threshold yields 0/0/1/1/34 products. Recommendation: keep the
+  thresholds, change the presentation. **Needs a product decision from Như; not
+  implemented.**
+- **Taxonomy.** Rule baseline is 50.3% on the 300-row holdout, with
+  `source_fallback` (one third of it) essentially random at 2.0%. Keeping rules
+  where strong and soft-voting a TF-IDF classifier with multilingual-e5
+  embeddings where weak reaches 74.7%, `source_fallback` 66.0%. The >=80% target
+  is met only behind a 0.60 confidence gate, which leaves 24.3% of products
+  unresolved. **Not adopted:** needs the embedding dependencies declared and a
+  deployment decision from Mai.
+- **The description field cannot be repaired by refetching (2026-11-18).** The
+  snapshot's `description` is a preview: all 41,603 raw values end in an
+  ellipsis, 70.8% are pinned at the 196-203 character ceiling and 906 are the
+  bare ellipsis. `ml/src/data/fetch_descriptions.py` refetches the real field
+  and confirms it: on 150 random products the median goes from 194 to **926**
+  characters, 100% longer. But only 62.7% can be recovered, and of the 37.3%
+  delisted, **0% had any sales** against a 48.2% corpus base rate - Tiki delists
+  products that do not sell. So "a refetched description exists" is nearly the
+  same variable as "this product sold", and feeding the refetched length to
+  Model A would leak the target. **This corrects the earlier entry that listed
+  re-collection as the fix for the model feature.** Dropping the feature was
+  measured rather than assumed and is also wrong: refitting Model A without it
+  costs 0.023 ROC-AUC and 0.057 Spearman, so it stays as shipped, understood as
+  a "has a real description" indicator rather than a length. The recommendation
+  wording was fixed instead. A fresh single-point-in-time collection is the only
+  real repair.
+- **What-if scenarios, and two findings against our own rules.** The new module
+  re-predicts the reference with actionable features changed, refusing
+  non-actionable levers, flagging extrapolation and recomputing linked features.
+  Run over the snapshot it shows that moving `image_count` to the peer median is
+  a coin flip in the model (50.6% up, 45.5% down, median change +0.00) although
+  that rule fires for 16,234 products, while lowering price to the peer median
+  raises the reference for 92.0% of products. Separately, `description_length`
+  is capped at 203 characters **in the raw source CSVs**, so the description
+  rule and the model feature both rest on truncated text. **Both need a decision
+  from Nhung and Mai**; nothing was disabled.
+- **Recommendations are ranked and specific.** Measured over the 41,576-product
+  snapshot by running the previous and current generators on identical input:
+  distinct `action` strings 5 -> 11,091; the most-repeated string 16,234 -> 1,298
+  products; 4,148 of 27,153 products get a different recommendation order. The
+  object keys, rule set and recommendation count (39,362) are unchanged.
+
+Verification:
+- `python -m unittest discover -s ml/tests` - 73 tests, OK.
+- `npx tsx --test backend/tests/ml-sample.test.ts` - 3 tests, pass.
+- All 39,362 generated suggestions validated against the real
+  `sourceProductSchema`: 0 rejected; longest `action` 174 of 255 characters. A
+  canary confirmed the harness rejects an invalid rule and that the `.strict()`
+  schema rejects an added key - which is why ranking is carried by array order
+  rather than a new `priority` field.
+- `ml/experiments/ws3_ws4/tax_baseline.py` re-run from its new path reproduces
+  its documented per-source figures.
+
+Unverified / not done:
+- No model retrained, no database row written, no artifact overwritten. Adopting
+  the interval fix or the classifier requires a pipeline re-score and re-import.
+- The frontend work queue (`frontend/src/features/connected/actions.tsx:141`)
+  sorts by `updated_at` then by id descending, so the new ranking is not visible
+  there; the per-product analysis view does honour it. **For Huy to decide**, as
+  a recency sort is defensible for a queue.
+- Every taxonomy design choice was compared on the same 300-row holdout, so
+  74.7% and 80.2% are optimistic. WS3.3's fresh holdout needs two people
+  labelling 300 products.
+
+Next: push the branch and open a PR; Mai to review the data-contract ordering
+guarantee and the embedding dependency question; Nhung to decide on the
+unsupported image recommendation and on `description_length`'s place in Model A;
+Như to decide the empty-status presentation; Huy to decide the work-queue sort.
+A fresh single-point-in-time collection is the only repair for the description
+feature and is a team decision, not a task on this branch.
 
 ### One User / One Store Ownership - 2026-11-12
 
@@ -469,7 +966,6 @@ session started clean, fetched remote refs and branched from `origin/main`.
   online scoping applies, then frontend redeploy. No commit/push/deploy performed.
   See specs/store-ownership.md for contracts, migration 003 source discrepancy,
   verification details and remaining scope. No ML execution was added.
-
 
 ### Retired Demo and Admin Catalog Pages - 2026-11-06
 
@@ -1192,11 +1688,11 @@ session started clean, fetched remote refs and branched from `origin/main`.
 - Model evaluation: scikit-learn histogram gradient boosting, two-part
   classification/regression, five seller-grouped folds across 3,806 sellers.
 
-  | Model | ROC-AUC | PR-AUC | RMSLE |
-  | --- | --- | --- | --- |
-  | Peer baseline | 0.656 | 0.624 | 1.525 |
-  | Model A | 0.698 | 0.686 | 1.366 |
-  | Model B | 0.869 | 0.900 | 0.646 |
+  | Model         | ROC-AUC | PR-AUC | RMSLE |
+  | ------------- | ------- | ------ | ----- |
+  | Peer baseline | 0.656   | 0.624  | 1.525 |
+  | Model A       | 0.698   | 0.686  | 1.366 |
+  | Model B       | 0.869   | 0.900  | 0.646 |
 
 - Model A remains the primary flagging model. Model B adds rating/review
   signals that accumulate after sales and is comparison-only. Outputs provide
@@ -1276,7 +1772,7 @@ concurrent assignments through the team's coordination channel or a PR.
 
 ## Session Update Template
 
-~~~text
+```text
 Date / owner / AI agent:
 Feature / task ID / branch:
 Results and changed files:
@@ -1284,4 +1780,4 @@ Verification: commands, results, unverified items:
 Task status: in progress / blocked / complete:
 Open issues or dependencies:
 Next step / receiving owner:
-~~~
+```

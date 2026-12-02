@@ -84,4 +84,4 @@ complete collections; full-data import should not be treated as deployment-ready
 No new store-summary or peer-detail API, media job or deploy is included. Real
 Neon application of005, live page/filter checks and broader permission tests remain
 pending. Keep original feature acceptance unchecked until their criteria are met.
-See README_CATALOG_PAGINATION.md for installation and tests.
+See [the release note](../release-notes/catalog-pagination.md) for installation and tests.

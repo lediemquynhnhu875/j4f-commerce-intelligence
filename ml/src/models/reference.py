@@ -23,6 +23,11 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
 from ml.src.config import PipelineConfig
+from ml.src.scoring.intervals import (
+    MondrianLowerBound,
+    coverage_by_stratum,
+    empirical_coverage,
+)
 
 try:
     from lightgbm import LGBMClassifier, LGBMRegressor
@@ -47,7 +52,7 @@ MODEL_B_NUMERIC = MODEL_A_NUMERIC + ["review_count", "rating_average"]
 MODEL_B_CATEGORICAL = MODEL_A_CATEGORICAL
 
 
-def _prepare_features(frame: pd.DataFrame, numeric: list[str], categorical: list[str]) -> pd.DataFrame:
+def prepare_features(frame: pd.DataFrame, numeric: list[str], categorical: list[str]) -> pd.DataFrame:
     result = pd.DataFrame(index=frame.index)
     for column in numeric:
         if column == "has_video":
@@ -67,8 +72,17 @@ def _prepare_features(frame: pd.DataFrame, numeric: list[str], categorical: list
         else:
             result[column] = pd.to_numeric(frame.get(column), errors="coerce")
     for column in categorical:
-        result[column] = frame.get(column, "unknown").fillna("unknown").astype(str)
+        # frame.get returns the scalar default when the column is absent, which
+        # has no .fillna, so build the fallback Series explicitly.
+        values = frame[column] if column in frame.columns else pd.Series(
+            "unknown", index=frame.index, dtype=object
+        )
+        result[column] = values.fillna("unknown").astype(str)
     return result
+
+
+# Retraining and live serving on main import the earlier private name.
+_prepare_features = prepare_features
 
 
 def _build_estimator(
@@ -149,8 +163,14 @@ def _fit_oof_configuration(
     numeric: list[str],
     categorical: list[str],
     config: PipelineConfig,
-) -> tuple[pd.DataFrame, dict[str, Any], dict[str, Pipeline]]:
-    features = _prepare_features(frame, numeric, categorical)
+    weights: np.ndarray | None = None,
+) -> tuple[pd.DataFrame, dict[str, Any], dict[str, Any]]:
+    """Weights change how the estimators learn; every reported metric stays unweighted."""
+
+    def fit_params(index: np.ndarray) -> dict[str, np.ndarray]:
+        return {} if weights is None else {"estimator__sample_weight": weights[index]}
+
+    features = prepare_features(frame, numeric, categorical)
     sales = pd.to_numeric(frame["quantity_sold"], errors="coerce").fillna(0).to_numpy(float)
     sold = (sales > 0).astype(int)
     groups = frame["seller_id"].fillna("unknown").astype(str)
@@ -167,7 +187,7 @@ def _fit_oof_configuration(
         if np.unique(sold[train_index]).size < 2:
             probability[validation_index] = float(sold[train_index].mean())
         else:
-            classifier.fit(features.iloc[train_index], sold[train_index])
+            classifier.fit(features.iloc[train_index], sold[train_index], **fit_params(train_index))
             probability[validation_index] = classifier.predict_proba(
                 features.iloc[validation_index]
             )[:, 1]
@@ -178,26 +198,36 @@ def _fit_oof_configuration(
             conditional_log_sales[validation_index] = fallback
         else:
             regressor = _build_estimator(numeric, categorical, "regression", config.random_state)
-            regressor.fit(features.iloc[positive_train], np.log1p(sales[positive_train]))
+            regressor.fit(
+                features.iloc[positive_train], np.log1p(sales[positive_train]), **fit_params(positive_train)
+            )
             conditional_log_sales[validation_index] = regressor.predict(
                 features.iloc[validation_index]
             )
 
     conditional_sales = np.maximum(0.0, np.expm1(conditional_log_sales))
     reference_sales = np.maximum(0.0, probability * conditional_sales)
-    residual = np.abs(np.log1p(sales) - np.log1p(reference_sales))
-    alpha = 1.0 - config.prediction_coverage
     calibration_split = GroupShuffleSplit(
         n_splits=1, test_size=0.5, random_state=config.random_state
     )
     calibration_index, evaluation_index = next(
         calibration_split.split(features, groups=groups)
     )
-    conformal_radius = float(
-        np.quantile(residual[calibration_index], 1.0 - alpha, method="higher")
+
+    # One-sided, group-conditional conformal bound. The earlier version
+    # calibrated one symmetric radius on the absolute residual for the whole
+    # catalogue, which drove the lower bound to zero for 84.9% of products - a
+    # bound of zero cannot be crossed, so no underperformance could ever be
+    # flagged for them - and left coverage ranging from 100% to 72.9% across
+    # predicted-probability deciles against a 90% target. See
+    # ml/src/scoring/intervals.py and docs/verification/ws3-ws4-findings.md.
+    bound = MondrianLowerBound(coverage=config.prediction_coverage).fit(
+        sales[calibration_index],
+        reference_sales[calibration_index],
+        probability[calibration_index],
     )
-    prediction_lower = np.maximum(0.0, np.expm1(np.log1p(reference_sales) - conformal_radius))
-    prediction_upper = np.maximum(0.0, np.expm1(np.log1p(reference_sales) + conformal_radius))
+    prediction_lower = bound.lower_bound(reference_sales, probability)
+    prediction_upper = bound.upper_bound(reference_sales, probability)
 
     positive_mask = sold == 1
     prediction = pd.DataFrame(
@@ -226,6 +256,21 @@ def _fit_oof_configuration(
             np.sqrt(np.mean((np.log1p(sales) - np.log1p(reference_sales)) ** 2))
         ),
         "spearman_all": _finite_or_none(spearmanr(sales, reference_sales).statistic),
+        # The lower bound is the one carrying the conformal guarantee, because
+        # it is the only side a status reads. Reported on the evaluation half,
+        # which the bound was not calibrated on.
+        "prediction_lower_coverage_all": empirical_coverage(sales, prediction_lower),
+        "prediction_lower_coverage_evaluation": empirical_coverage(
+            sales[evaluation_index], prediction_lower[evaluation_index]
+        ),
+        "prediction_lower_coverage_by_stratum": coverage_by_stratum(
+            sales[evaluation_index],
+            prediction_lower[evaluation_index],
+            probability[evaluation_index],
+            bound,
+        ),
+        # Two-sided containment, kept for continuity with earlier reports. The
+        # upper bound carries no guarantee of its own and drives no status.
         "prediction_coverage_all": float(
             ((sales >= prediction_lower) & (sales <= prediction_upper)).mean()
         ),
@@ -235,24 +280,42 @@ def _fit_oof_configuration(
                 & (sales[evaluation_index] <= prediction_upper[evaluation_index])
             ).mean()
         ),
+        "usable_lower_bound_share": float((prediction_lower > 0).mean()),
         "conformal_calibration_rows": int(len(calibration_index)),
         "conformal_evaluation_rows": int(len(evaluation_index)),
-        "conformal_radius_log1p": conformal_radius,
+        "interval_calibration": bound.manifest(),
     }
 
     final_classifier = _build_estimator(numeric, categorical, "classification", config.random_state)
-    final_classifier.fit(features, sold)
+    final_classifier.fit(features, sold, **fit_params(np.arange(len(frame))))
     final_regressor = _build_estimator(numeric, categorical, "regression", config.random_state)
-    final_regressor.fit(features.loc[positive_mask], np.log1p(sales[positive_mask]))
+    final_regressor.fit(
+        features.loc[positive_mask], np.log1p(sales[positive_mask]), **fit_params(np.flatnonzero(positive_mask))
+    )
     return prediction, metrics, {
         "classifier": final_classifier,
         "regressor": final_regressor,
+        # The calibrated bound travels with the models. Without it a loaded
+        # model can predict a reference figure but cannot say whether an
+        # observed figure falls below it, which is the only thing the product
+        # reports; refitting it at serve time would need the whole corpus.
+        "lower_bound": bound,
     }
 
 
 def _finite_or_none(value: Any) -> float | None:
     number = float(value)
     return number if np.isfinite(number) else None
+
+
+def _sample_weights(training_products: pd.DataFrame) -> np.ndarray | None:
+    """Optional per-row training weights from a `sample_weight` column (retraining with store data)."""
+    if "sample_weight" not in training_products:
+        return None
+    weights = pd.to_numeric(training_products["sample_weight"], errors="coerce").to_numpy(float)
+    if not np.isfinite(weights).all() or (weights <= 0).any() or (weights > 1).any():
+        raise ValueError("sample_weight must be finite and in (0, 1]")
+    return None if (weights == 1).all() else weights
 
 
 def train_reference_models(
@@ -271,12 +334,13 @@ def train_reference_models(
         raise ValueError("At least 10 products with positive sales are required for regression")
     if training_products["quantity_sold"].eq(0).sum() < 2:
         raise ValueError("Both zero-sale and positive-sale products are required")
+    weights = _sample_weights(training_products)
 
     prediction_a, metrics_a, models_a = _fit_oof_configuration(
-        training_products, MODEL_A_NUMERIC, MODEL_A_CATEGORICAL, config
+        training_products, MODEL_A_NUMERIC, MODEL_A_CATEGORICAL, config, weights
     )
     prediction_b, metrics_b, models_b = _fit_oof_configuration(
-        training_products, MODEL_B_NUMERIC, MODEL_B_CATEGORICAL, config
+        training_products, MODEL_B_NUMERIC, MODEL_B_CATEGORICAL, config, weights
     )
     prediction_b = prediction_b.add_suffix("_model_b")
     valid_predictions = pd.concat([prediction_a, prediction_b], axis=1)
@@ -331,6 +395,12 @@ def train_reference_models(
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "training_rows": int(eligibility.sum()),
         "excluded_invalid_rows": int((~eligibility).sum()),
+        "sample_weight": {
+            "applied": weights is not None,
+            "rows_below_one": 0 if weights is None else int((weights < 1).sum()),
+            "minimum": 1.0 if weights is None else float(weights.min()),
+            "metrics_weighted": False,
+        },
         "peer_baseline": baseline_metrics,
         "model_a_actionable": metrics_a,
         "model_b_with_outcome_correlated_feedback": metrics_b,

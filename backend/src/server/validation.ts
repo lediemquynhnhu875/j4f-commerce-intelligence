@@ -303,6 +303,7 @@ export const productFilterSchema = z.object({
   status: z.string().max(80).optional(),
   sort: z.enum(["price", "sales"]).optional(),
   concluded_only: z.enum(["true", "false"]).optional(),
+  archived: z.enum(["true", "false"]).optional(),
   search: z.string().max(200).optional(),
   category_id: id.optional(),
   min_price: z.coerce.number().min(0).optional(),
@@ -316,3 +317,75 @@ export const storeListSort = z.enum(["products_desc", "products_asc"]).optional(
 export type StoreListSort = z.infer<typeof storeListSort>;
 export const accountListStatus = z.enum(["active", "suspended"]).optional();
 export const adminSummaryView = z.enum(["overview", "monitor", "configuration"]).optional();
+
+const selfPassword = z
+  .string()
+  .min(8, "Mật khẩu cần tối thiểu 8 ký tự")
+  .max(128, "Mật khẩu tối đa 128 ký tự");
+
+export const registerRequestOtpSchema = z
+  .object({
+    full_name: text(150),
+    store_name: text(200),
+    email: z
+      .email("Địa chỉ email không hợp lệ")
+      .max(254)
+      .transform((v) => v.toLowerCase()),
+    password: selfPassword,
+    confirm_password: z.string().min(1).max(128),
+    confirm_info: z.literal(true, {
+      error: "Vui lòng xác nhận thông tin đăng ký là chính xác.",
+    }),
+    google_prefill_token: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/i)
+      .optional(),
+  })
+  .strict()
+  .refine((v) => v.password === v.confirm_password, {
+    path: ["confirm_password"],
+    message: "Mật khẩu nhập lại không khớp.",
+  });
+
+export const otpVerifySchema = z
+  .object({
+    email: z
+      .email("Địa chỉ email không hợp lệ")
+      .max(254)
+      .transform((v) => v.toLowerCase()),
+    otp: z.string().regex(/^\d{6}$/, "Mã OTP phải gồm đúng 6 chữ số."),
+  })
+  .strict();
+
+export const forgotPasswordSchema = z
+  .object({
+    email: z
+      .email("Địa chỉ email không hợp lệ")
+      .max(254)
+      .transform((v) => v.toLowerCase()),
+  })
+  .strict();
+
+export const resetPasswordSchema = z
+  .object({
+    email: z
+      .email("Địa chỉ email không hợp lệ")
+      .max(254)
+      .transform((v) => v.toLowerCase()),
+    otp: z.string().regex(/^\d{6}$/, "Mã OTP phải gồm đúng 6 chữ số."),
+    password: selfPassword,
+    confirm_password: z.string().min(1).max(128),
+  })
+  .strict()
+  .refine((v) => v.password === v.confirm_password, {
+    path: ["confirm_password"],
+    message: "Mật khẩu nhập lại không khớp.",
+  });
+
+export const googleCallbackSchema = z
+  .object({
+    code: z.string().min(1).max(4096),
+    state: z.string().min(1).max(1024),
+    redirect_uri: z.string().min(1).max(1024),
+  })
+  .strict();

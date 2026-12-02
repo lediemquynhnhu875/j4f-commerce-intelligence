@@ -7,7 +7,7 @@ import {
   AdminListSearch,
   useAdminList,
 } from "@/components/admin/admin-list";
-import { Empty, Panel, Stat } from "@/components/ui";
+import { Badge, Empty, Panel, Stat } from "@/components/ui";
 
 import { WorkspaceLayout } from "@/components/layout/workspace-layout";
 import { exportAdminWorkspace } from "@/lib/workspace-data";
@@ -87,7 +87,11 @@ function StoresList({ refreshVersion }: { refreshVersion: number }) {
                   <td>{store.name}</td>
                   <td>{store.owner?.full_name ?? store.owner_user_id}</td>
                   <td>{store.product_count ?? 0}</td>
-                  <td>{store.is_active ? "Hoạt động" : "Tạm dừng"}</td>
+                  <td>
+                    <Badge tone={store.is_active ? "green" : "gray"}>
+                      {store.is_active ? "Hoạt động" : "Tạm dừng"}
+                    </Badge>
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -25,6 +25,7 @@ export function Sidebar({
     <>
       {open && (
         <button
+          type="button"
           className="sidebar-backdrop"
           aria-label="Đóng menu"
           onClick={onClose}
@@ -35,6 +36,7 @@ export function Sidebar({
           <Logo />
         </Link>
         <button
+          type="button"
           className="mobile-close icon-button"
           aria-label="Đóng menu"
           onClick={onClose}
@@ -43,7 +45,7 @@ export function Sidebar({
         </button>
         {role === "admin" && (
           <div className="workspace-tag">
-            <Icon name="shield" size={16} /> Hạ tầng DSS Phân tích{" "}
+            <Icon name="shield" size={16} /> Quản trị hệ thống{" "}
             <Badge>ADMIN</Badge>
           </div>
         )}
@@ -55,7 +57,7 @@ export function Sidebar({
           suggestionCount={suggestionCount}
         />
         <div className="sidebar-bottom">
-          <button className="logout-button" onClick={onLogout}>
+          <button type="button" className="logout-button" onClick={onLogout}>
             <Icon name="logout" size={17} /> Đăng xuất
           </button>
         </div>

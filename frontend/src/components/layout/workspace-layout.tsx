@@ -5,6 +5,7 @@ import { LiveShell } from "@/components/live-shell";
 import { ErrorPopup } from "@/components/popup";
 import { Icon, Panel } from "@/components/ui";
 import { exportSaved } from "@/lib/analysis-presentation";
+import { notifyChanged } from "@/lib/notifications";
 import { workspacePages } from "@/lib/workspace-pages";
 import { useAuth } from "@/page/auth";
 
@@ -61,40 +62,43 @@ export function WorkspaceLayout({
       suggestionCount={suggestionCount}
       onLogout={logout}
     >
-      <section
-        className={`page-hero ${page === "overview" ? "overview-hero" : ""}`}
-      >
+      <section className="page-hero page-header-compact">
         <div>
           <h1>{heading ?? title}</h1>
         </div>
         <div className="hero-actions">
           {latestResult !== undefined && (
             <div className="snapshot-chip">
-              <Icon name="calendar" size={17} />
+              <Icon name="calendar" size={16} />
               <div>
-                <small>Kết quả gần nhất</small>
+                <small>Cập nhật gần nhất</small>
                 <strong>
                   {latestResult
                     ? new Date(latestResult).toLocaleDateString("vi-VN")
-                    : "Chưa có kết quả"}
+                    : "Chưa có"}
                 </strong>
               </div>
             </div>
           )}
           <button
-            className="button primary"
+            type="button"
+            className="button subtle"
             disabled={!canExport || exporting}
             onClick={download}
           >
             <Icon name="download" size={16} />
-            {exporting ? "Đang xuất dữ liệu…" : "Xuất dữ liệu"}
+            {exporting ? "Đang xuất…" : "Xuất dữ liệu"}
           </button>
           <button
+            type="button"
             className="button subtle"
-            onClick={onRefresh}
+            onClick={() => {
+              notifyChanged();
+              onRefresh();
+            }}
             disabled={loading}
           >
-            <Icon name="refresh" />
+            <Icon name="refresh" size={16} />
             Tải lại
           </button>
         </div>
@@ -108,7 +112,7 @@ export function WorkspaceLayout({
       {error && (
         <Panel>
           <ErrorPopup message={error} />
-          <button className="button primary" onClick={onRefresh}>
+          <button type="button" className="button primary" onClick={onRefresh}>
             Thử lại
           </button>
         </Panel>

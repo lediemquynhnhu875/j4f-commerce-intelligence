@@ -9,6 +9,7 @@ import {
   tokenHash,
   type Account,
 } from "./auth";
+import * as authFlows from "./auth-flows";
 import {
   parse,
   body,
@@ -19,6 +20,11 @@ import {
   categorySchema,
   accountSchema,
   loginSchema,
+  registerRequestOtpSchema,
+  otpVerifySchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  googleCallbackSchema,
   analysisSchema,
   actionSchema,
   actionCardFilters,
@@ -40,6 +46,10 @@ import { previewImport, commitImport } from "./services/imports";
 import { runProductAnalysis } from "./services/live-analysis";
 import { systemSummary } from "./services/admin-summary";
 import { storeOverview } from "./services/overview";
+import {
+  adminNotifications as loadAdminNotifications,
+  workspaceNotifications as loadWorkspaceNotifications,
+} from "./services/notifications";
 
 type Outcome = { body: unknown; status?: number };
 type Context = {
@@ -64,10 +74,22 @@ function adminRoute(handler: Handler): Route {
 // Read each endpoint as: HTTP method + URL -> access guard + named handler.
 export const routes: Record<string, Route> = {
   "GET /api/v1/admin/summary": adminRoute(getSystemSummary),
+  "GET /api/v1/admin/notifications": adminRoute(async () => ({
+    body: { data: await loadAdminNotifications() },
+  })),
   "POST /api/v1/products/import/preview": userRoute(async ({ request, actor }) => ({ body: { data: await previewImport((await body(request)).items, actor!) } })),
   "GET /api/v1/health": publicRoute(health),
   "GET /api/v1/ready": publicRoute(readiness),
   "POST /api/v1/auth/login": publicRoute(loginAccount),
+  "GET /api/v1/auth/providers": publicRoute(authProviders),
+  "GET /api/v1/auth/google/url": publicRoute(googleAuthUrl),
+  "POST /api/v1/auth/google/callback": publicRoute(googleAuthCallback),
+  "GET /api/v1/auth/google/prefill": publicRoute(googleAuthPrefill),
+  "POST /api/v1/auth/register/request-otp": publicRoute(registerRequestOtp),
+  "POST /api/v1/auth/register/verify-otp": publicRoute(registerVerifyOtp),
+  "POST /api/v1/auth/password/forgot": publicRoute(forgotPasswordOtp),
+  "POST /api/v1/auth/password/verify-otp": publicRoute(forgotPasswordVerifyOtp),
+  "POST /api/v1/auth/password/reset": publicRoute(resetPassword),
   "GET /api/v1/auth/me": userRoute(currentAccount),
   "POST /api/v1/auth/logout": userRoute(logoutAccount),
 
@@ -76,6 +98,9 @@ export const routes: Record<string, Route> = {
   "GET /api/v1/stores/me/summary": userRoute(legacyStoreOverview),
   "GET /api/v1/workspace/summary": userRoute(workspaceSummary),
   "GET /api/v1/workspace/overview": userRoute(async ({ actor }) => ({ body: { data: await storeOverview(actor!) } })),
+  "GET /api/v1/workspace/notifications": userRoute(async ({ actor }) => ({
+    body: { data: await loadWorkspaceNotifications(actor!) },
+  })),
   "GET /api/v1/analysis-workspace": userRoute(analysisWorkspace),
   "GET /api/v1/products": userRoute(listProducts),
   "GET /api/v1/products/:id/analyses/:analysisId": userRoute(productAnalysis),
@@ -180,6 +205,57 @@ async function loginAccount({ request }: Context): Promise<Outcome> {
   const input = parse(loginSchema, await body(request));
   return { body: { data: await login(input.email, input.password) } };
 }
+async function authProviders(): Promise<Outcome> {
+  return { body: { data: authFlows.getAuthProviders() } };
+}
+async function googleAuthUrl({ url }: Context): Promise<Outcome> {
+  const mode = url.searchParams.get("mode") === "register" ? "register" : "login";
+  const redirectUri = url.searchParams.get("redirect_uri") ?? "";
+  return { body: { data: authFlows.buildGoogleAuthUrl(mode, redirectUri) } };
+}
+async function googleAuthCallback({ request }: Context): Promise<Outcome> {
+  const input = parse(googleCallbackSchema, await body(request));
+  return {
+    body: {
+      data: await authFlows.completeGoogleCallback(
+        input.code,
+        input.state,
+        input.redirect_uri,
+      ),
+    },
+  };
+}
+async function googleAuthPrefill({ url }: Context): Promise<Outcome> {
+  const token = url.searchParams.get("token") ?? "";
+  if (!/^[a-f0-9]{64}$/i.test(token)) {
+    throw new ApiError(422, "VALIDATION_ERROR", "Token đồng bộ Google không hợp lệ.");
+  }
+  return { body: { data: await authFlows.readGooglePrefill(token) } };
+}
+async function registerRequestOtp({ request }: Context): Promise<Outcome> {
+  const input = parse(registerRequestOtpSchema, await body(request));
+  return { body: { data: await authFlows.requestRegisterOtp(input) } };
+}
+async function registerVerifyOtp({ request }: Context): Promise<Outcome> {
+  const input = parse(otpVerifySchema, await body(request));
+  return { body: { data: await authFlows.verifyRegisterOtp(input) }, status: 201 };
+}
+async function forgotPasswordOtp({ request }: Context): Promise<Outcome> {
+  const input = parse(forgotPasswordSchema, await body(request));
+  return { body: { data: await authFlows.requestPasswordResetOtp(input.email) } };
+}
+async function forgotPasswordVerifyOtp({ request }: Context): Promise<Outcome> {
+  const input = parse(otpVerifySchema, await body(request));
+  return {
+    body: {
+      data: await authFlows.verifyPasswordResetOtp(input.email, input.otp),
+    },
+  };
+}
+async function resetPassword({ request }: Context): Promise<Outcome> {
+  const input = parse(resetPasswordSchema, await body(request));
+  return { body: { data: await authFlows.resetPasswordWithOtp(input) } };
+}
 async function currentAccount({ actor }: Context): Promise<Outcome> {
   return { body: { data: accountDto(actor!) } };
 }
@@ -198,6 +274,7 @@ async function listProducts({ url, actor }: Context): Promise<Outcome> {
     status: url.searchParams.get("status") ?? undefined,
     sort: url.searchParams.get("sort") ?? undefined,
     concluded_only: url.searchParams.get("concluded_only") ?? undefined,
+    archived: url.searchParams.get("archived") ?? undefined,
     category_id: url.searchParams.get("category_id") ?? undefined,
     min_price: url.searchParams.get("min_price") ?? undefined,
     max_price: url.searchParams.get("max_price") ?? undefined,
@@ -214,6 +291,7 @@ async function listProducts({ url, actor }: Context): Promise<Outcome> {
     maxPrice: filters.max_price,
     minSold: filters.min_sold,
     minRating: filters.min_rating,
+    archivedOnly: filters.archived === "true",
   };
   if (filters.view === "catalog") {
     return { body: await catalog.listCatalog(page, limit, {
@@ -279,8 +357,7 @@ async function updateProduct({ request, params, actor }: Context): Promise<Outco
   };
 }
 async function deleteProduct({ params, actor }: Context): Promise<Outcome> {
-  await stores.ownStore(actor!);
-  return { body: { data: await catalog.deleteRecord("products", params.id) } };
+  return { body: { data: await catalog.archiveProduct(actor!, params.id) } };
 }
 async function analyzeProduct({ request, params, actor }: Context): Promise<Outcome> {
   const key = request.headers.get("idempotency-key");

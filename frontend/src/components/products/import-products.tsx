@@ -2,8 +2,23 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { api } from "@/lib/api-client";
 import { readProductFile } from "@/lib/import-file";
-import { Modal } from "@/components/ui";
+import { notifyChanged } from "@/lib/notifications";
+import { Icon, Modal } from "@/components/ui";
 import { usePopup } from "@/components/popup";
+
+function downloadSampleCsv() {
+  const csv = [
+    "ten_san_pham,ma_san_pham,danh_muc,gia_ban,gia_goc,so_luong_ban,diem_danh_gia,so_danh_gia,so_anh,co_video,mo_ta",
+    '"Balo Laptop Chống Nước 15.6 inch","SP-DEMO-01","Balo",320000,390000,12,4.8,42,8,false,"Vải oxford chống thấm, vừa laptop 15.6 inch, nhiều ngăn tiện lợi."',
+  ].join("\n");
+  const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "sellens-mau-san-pham.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 type Preview = {
   total: number;
@@ -36,6 +51,7 @@ export function ImportProducts({ refresh }: { refresh: () => void }) {
   }
   async function selectFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
     const current = ++generation.current;
     setItems([]);
     setPreview(null);
@@ -77,8 +93,9 @@ export function ImportProducts({ refresh }: { refresh: () => void }) {
       setOpen(false);
       setItems([]);
       setPreview(null);
+      notifyChanged();
       notify(
-        `Đã thêm ${result.data.created_count} sản phẩm và cập nhật ${result.data.updated_count} sản phẩm. Chọn Xem ở một sản phẩm, rồi nhấn Chạy phân tích để dùng dữ liệu vừa nhập.`,
+        `Đã thêm ${result.data.created_count} sản phẩm và cập nhật ${result.data.updated_count} sản phẩm. Chọn Xem ở một sản phẩm hoặc Phân tích hàng loạt để chạy phân tích dữ liệu vừa nhập.`,
         "Nhập dữ liệu thành công",
       );
       refresh();
@@ -90,16 +107,27 @@ export function ImportProducts({ refresh }: { refresh: () => void }) {
   }
   return (
     <>
-      <button className="button subtle" onClick={() => setOpen(true)}>
+      <button type="button" className="button subtle" onClick={() => setOpen(true)}>
+        <Icon name="upload" size={16} />
         Import dữ liệu
       </button>
       {open && (
         <Modal title="Nhập dữ liệu sản phẩm" onClose={close}>
           <div className="connected-form">
             <p>
-              Chọn CSV hoặc JSON. Hệ thống tự nhận diện cột, chuẩn hóa dữ liệu
-              và gắn sản phẩm vào cửa hàng của bạn.
+              Chọn file CSV (từ Excel) hoặc JSON. Hệ thống tự nhận diện cột,
+              chuẩn hóa dữ liệu và gắn sản phẩm vào cửa hàng của bạn.
             </p>
+            <div>
+              <button
+                type="button"
+                className="text-link"
+                onClick={downloadSampleCsv}
+              >
+                <Icon name="download" size={15} />
+                Tải file CSV mẫu để điền dữ liệu
+              </button>
+            </div>
             <label>
               Chọn file dữ liệu
               <input
@@ -174,10 +202,16 @@ export function ImportProducts({ refresh }: { refresh: () => void }) {
               </>
             )}
             <div className="popup-buttons">
-              <button className="button subtle" disabled={busy} onClick={close}>
+              <button
+                type="button"
+                className="button subtle"
+                disabled={busy}
+                onClick={close}
+              >
                 Hủy
               </button>
               <button
+                type="button"
                 className="button primary"
                 disabled={busy || !preview || preview.invalid_count > 0}
                 onClick={save}

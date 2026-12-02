@@ -65,11 +65,16 @@ export function PopupProvider({ children }: { children: ReactNode }) {
           <p className="popup-message">{queue[0].message}</p>
           <div className="popup-buttons">
             {queue[0].confirm && (
-              <button className="button subtle" onClick={() => close(false)}>
+              <button
+                type="button"
+                className="button subtle"
+                onClick={() => close(false)}
+              >
                 Hủy
               </button>
             )}
             <button
+              type="button"
               className="button primary"
               autoFocus
               onClick={() => close(true)}

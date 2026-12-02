@@ -34,7 +34,7 @@ export default function AdminOverview() {
 
 function SystemStats({ summary }: { summary: Partial<SystemSummary> }) {
   return (
-    <div className="stats-grid four">
+    <div className="stats-grid five">
       <Stat
         label="Tổng tài khoản"
         value={summary.accounts ?? "—"}
@@ -45,12 +45,14 @@ function SystemStats({ summary }: { summary: Partial<SystemSummary> }) {
         label="Đang hoạt động"
         value={summary.active_accounts ?? "—"}
         note={`${(summary.accounts ?? 0) - (summary.active_accounts ?? 0)} tài khoản bị khóa`}
+        tone="green"
         icon="shield"
       />
       <Stat
         label="Tổng cửa hàng"
         value={summary.stores ?? "—"}
         note="Mỗi tài khoản User có một cửa hàng"
+        tone="blue"
         icon="store"
       />
       <Stat
@@ -60,20 +62,10 @@ function SystemStats({ summary }: { summary: Partial<SystemSummary> }) {
         icon="box"
       />
       <Stat
-        label="Yêu cầu phân tích"
-        value={summary.analysis_requests ?? "—"}
-        note="Chưa triển khai tác vụ phân tích theo yêu cầu"
-      />
-      <Stat
-        label="Đang phân tích"
-        value={summary.running_requests ?? "—"}
-        note="Chưa có dữ liệu tác vụ trực tiếp"
-        icon="clock"
-      />
-      <Stat
         label="Kết quả đã lưu"
         value={summary.saved_results ?? "—"}
-        note="Các kết quả phân tích đã được nhập"
+        note="Tổng các lượt phân tích đã lưu"
+        tone="blue"
       />
     </div>
   );

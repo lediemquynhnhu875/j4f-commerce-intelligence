@@ -1,11 +1,11 @@
 "use client";
-import { ErrorPopup } from "@/components/popup";
+import { ErrorPopup, usePopup } from "@/components/popup";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
 import { analysisColor } from "@/lib/status-colors";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   allPages,
   api,
@@ -13,11 +13,18 @@ import {
   display,
   price,
 } from "@/lib/api-client";
+import {
+  failAnalysisRun,
+  finishAnalysisRun,
+  notifyChanged,
+  startAnalysisRun,
+} from "@/lib/notifications";
 import type { CatalogProduct, Category, List, Product } from "@/types/api";
 import { Empty, Icon, Panel } from "@/components/ui";
 import { ProductIdentity } from "@/components/products/product-identity";
 import { productCode } from "@/lib/analysis-presentation";
 import { ImportProducts } from "@/components/products/import-products";
+import { ProductFormModal } from "@/components/products/product-form-modal";
 import { mlAnalysisLabels } from "@/lib/api-client";
 
 import { WorkspaceLayout } from "@/components/layout/workspace-layout";
@@ -68,12 +75,22 @@ function Catalog({
   refresh: () => void;
   refreshVersion: number;
 }) {
+  const params = useSearchParams();
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const [status, setStatus] = useState("");
+  const [category, setCategory] = useState(() => params.get("category") ?? "");
+  const [status, setStatus] = useState(() => params.get("status") ?? "");
   const [sort, setSort] = useState("");
   const [analysableOnly, setAnalysableOnly] = useState(false);
+  const [archivedOnly, setArchivedOnly] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [addingProduct, setAddingProduct] = useState(false);
+  const [batchRunning, setBatchRunning] = useState<{
+    done: number;
+    total: number;
+    currentName: string;
+  } | null>(null);
+  const popup = usePopup();
   const router = useRouter();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -87,6 +104,7 @@ function Catalog({
   if (status) query.set("status", status);
   if (sort) query.set("sort", sort);
   if (analysableOnly) query.set("concluded_only", "true");
+  if (archivedOnly) query.set("archived", "true");
   const path = `products?${query}`;
   type CatalogPage = List<CatalogProduct> & { undecided_count: number };
   const [result, setResult] = useState<{ path: string; value: CatalogPage }>();
@@ -130,6 +148,79 @@ function Catalog({
   const undecidedCount = current?.undecided_count ?? 0;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const activePage = page;
+
+  async function runBatchAnalysis() {
+    if (batchRunning || !selected.length || archivedOnly) return;
+    const targets = selected.map((id) => ({
+      id,
+      name:
+        visible.find((row) => row.id === id)?.name ?? `Sản phẩm #${id}`,
+    }));
+    const batchId = crypto.randomUUID();
+    let succeeded = 0;
+    let failed = 0;
+    for (let index = 0; index < targets.length; index++) {
+      const target = targets[index];
+      setBatchRunning({
+        done: index,
+        total: targets.length,
+        currentName: target.name,
+      });
+      const key = crypto.randomUUID();
+      const tracked = startAnalysisRun({
+        batchId,
+        order: index + 1,
+        productId: target.id,
+        productName: target.name,
+        idempotencyKey: key,
+      });
+      try {
+        const { data } = await api<{ data: { id?: string; status: string } }>(
+          `products/${encodeURIComponent(target.id)}/analyses`,
+          {
+            method: "POST",
+            headers: { "Idempotency-Key": key },
+          },
+        );
+        finishAnalysisRun(tracked.id, {
+          analysisId: data.id,
+          resultStatus: data.status,
+        });
+        succeeded++;
+      } catch (err) {
+        failAnalysisRun(tracked.id, (err as Error).message);
+        failed++;
+      }
+    }
+    setBatchRunning(null);
+    notifyChanged();
+    refresh();
+    popup.notify(
+      failed === 0
+        ? `Đã phân tích xong ${succeeded} sản phẩm theo thứ tự. Mở biểu tượng chuông Thông báo để xem chi tiết từng sản phẩm.`
+        : `Hoàn tất ${succeeded}/${targets.length} sản phẩm (${failed} lỗi). Mở biểu tượng chuông Thông báo để thử lại mục lỗi.`,
+      "Phân tích hàng loạt hoàn tất",
+    );
+  }
+
+  function onArchived(id: string) {
+    setSelected((ids) => ids.filter((selectedId) => selectedId !== id));
+    setResult((previous) => {
+      if (previous?.path !== path || !previous.value.data.some((row) => row.id === id))
+        return previous;
+      const { value } = previous;
+      return {
+        ...previous,
+        value: {
+          ...value,
+          data: value.data.filter((row) => row.id !== id),
+          pagination: { ...value.pagination, total: value.pagination.total - 1 },
+        },
+      };
+    });
+    refresh();
+  }
+
   const pageNumbers = [
     ...new Set([1, activePage - 1, activePage, activePage + 1, pages]),
   ]
@@ -153,16 +244,53 @@ function Catalog({
               }}
             />
           </div>
-          <ImportProducts refresh={refresh} />
           <button
+            type="button"
             className="button primary"
-            disabled={!selected.length}
-            onClick={() => router.push(`/user/analysis?product=${selected[0]}`)}
+            onClick={() => setAddingProduct(true)}
           >
-            <Icon name="sparkles" size={17} />
-            Xem phân tích đã chọn{" "}
-            {selected.length > 0 && `(${selected.length})`}
+            <Icon name="plus" size={16} />
+            Thêm sản phẩm
           </button>
+          <ImportProducts refresh={refresh} />
+        </div>
+        <div className="quick-pills" role="tablist" aria-label="Bộ lọc nhanh">
+          {[
+            { label: "Tất cả", statusValue: "", archived: false },
+            { label: "Phản hồi tốt nhưng bán thấp", statusValue: "positive_feedback_low_sales", archived: false },
+            { label: "Tiềm năng chưa khai thác", statusValue: "untapped_potential", archived: false },
+            { label: "Đang tốt", statusValue: "performing_well", archived: false },
+            { label: "Chưa đủ dữ liệu", statusValue: "insufficient_data", archived: false },
+            { label: "Đã lưu trữ", statusValue: "", archived: true },
+          ].map((pill) => {
+            const active = pill.archived
+              ? archivedOnly
+              : !archivedOnly && status === pill.statusValue;
+            return (
+              <button
+                key={pill.label}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`quick-pill${active ? " active" : ""}`}
+                onClick={() => {
+                  setArchivedOnly(pill.archived);
+                  setStatus(pill.statusValue);
+                  setSelected([]);
+                  setPage(1);
+                }}
+              >
+                {pill.statusValue && (
+                  <span
+                    className="pill-dot"
+                    style={{ background: analysisColor(pill.statusValue) }}
+                    aria-hidden="true"
+                  />
+                )}
+                {pill.label}
+              </button>
+            );
+          })}
         </div>
         <div className="filter-row">
           <select
@@ -214,6 +342,7 @@ function Catalog({
             ))}
           </select>
           <button
+            type="button"
             className="button subtle"
             onClick={() => {
               setSearch("");
@@ -222,6 +351,7 @@ function Catalog({
               setSort("");
               setSelected([]);
               setAnalysableOnly(false);
+              setArchivedOnly(false);
               setPage(1);
             }}
           >
@@ -241,6 +371,18 @@ function Catalog({
               <span className="muted"> ({undecidedCount} chưa đủ cơ sở)</span>
             )}
           </label>
+          <label className="filter-toggle">
+            <input
+              type="checkbox"
+              checked={archivedOnly}
+              onChange={(event) => {
+                setArchivedOnly(event.currentTarget.checked);
+                setSelected([]);
+                setPage(1);
+              }}
+            />
+            Đã lưu trữ
+          </label>
           <select
             aria-label="Sắp xếp sản phẩm"
             value={sort}
@@ -255,6 +397,52 @@ function Catalog({
           </select>
         </div>
       </Panel>
+      {selected.length > 0 && (
+        <div className="bulk-action-bar" role="region" aria-label="Thao tác hàng loạt">
+          <span>
+            Đã chọn <strong>{selected.length}</strong> sản phẩm
+          </span>
+          <div className="bulk-action-buttons">
+            {!archivedOnly && (
+              <button
+                type="button"
+                className="button subtle small"
+                disabled={Boolean(batchRunning)}
+                onClick={() => void runBatchAnalysis()}
+              >
+                <Icon name="sparkles" size={15} />
+                {batchRunning
+                  ? `Đang phân tích (${batchRunning.done + 1}/${batchRunning.total})…`
+                  : `Phân tích hàng loạt (${selected.length})`}
+              </button>
+            )}
+            <button
+              type="button"
+              className="button primary small"
+              onClick={async () => {
+                if (selected.length > 1) {
+                  const confirmed = await popup.confirm(
+                    `Trang phân tích hiện hiển thị chi tiết từng sản phẩm. Mở phân tích cho sản phẩm đầu tiên trong ${selected.length} sản phẩm đã chọn?`,
+                    "Mở trang phân tích",
+                  );
+                  if (!confirmed) return;
+                }
+                router.push(`/user/analysis?product=${selected[0]}`);
+              }}
+            >
+              <Icon name="sparkles" size={15} />
+              Xem phân tích đã chọn ({selected.length})
+            </button>
+            <button
+              type="button"
+              className="button subtle small"
+              onClick={() => setSelected([])}
+            >
+              Bỏ chọn
+            </button>
+          </div>
+        </div>
+      )}
       <div className="table-card seller-catalog">
         <div className="catalog-results">
           <h2>Danh sách sản phẩm</h2>
@@ -379,13 +567,27 @@ function Catalog({
                     })()}
                   </td>
                   <td>
-                    <Link
-                      title={`Xem phân tích của ${product.name}`}
-                      className="button subtle small"
-                      href={`/user/analysis?product=${product.id}`}
-                    >
-                      Xem
-                    </Link>
+                    <div className="catalog-row-actions">
+                      <Link
+                        className="button subtle small"
+                        href={`/user/analysis?product=${product.id}`}
+                      >
+                        Xem
+                      </Link>
+                      {!archivedOnly && (
+                        <>
+                          <button
+                            type="button"
+                            className="button subtle small"
+                            aria-label={`Sửa ${product.name}`}
+                            onClick={() => setEditingProductId(product.id)}
+                          >
+                            Sửa
+                          </button>
+                          <ArchiveProductButton product={product} onArchived={onArchived} />
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -394,6 +596,7 @@ function Catalog({
         </div>
         {!current && !error && <p role="status">Đang tải sản phẩm…</p>}
         {current && !visible.length && (
+          archivedOnly ? <Empty title="Không có sản phẩm đã lưu trữ" /> :
           search || category || status || analysableOnly
             ? <p className="catalog-message">Không tìm thấy sản phẩm. Thử đổi từ khóa hoặc đặt lại bộ lọc.</p>
             : <Empty />
@@ -425,6 +628,7 @@ function Catalog({
           </label>
           <div className="pagination">
             <button
+              type="button"
               aria-label="Trang trước"
               disabled={activePage <= 1}
               onClick={() => setPage(activePage - 1)}
@@ -437,6 +641,7 @@ function Catalog({
                   <span aria-hidden="true">…</span>
                 )}
                 <button
+                  type="button"
                   aria-label={`Trang ${number}`}
                   aria-current={activePage === number ? "page" : undefined}
                   className={activePage === number ? "active" : undefined}
@@ -447,6 +652,7 @@ function Catalog({
               </Fragment>
             ))}
             <button
+              type="button"
               aria-label="Trang sau"
               disabled={activePage >= pages}
               onClick={() => setPage(activePage + 1)}
@@ -456,6 +662,63 @@ function Catalog({
           </div>
         </div>
       </div>
+      {(addingProduct || editingProductId) && (
+        <ProductFormModal
+          productId={editingProductId}
+          categories={categories}
+          onClose={() => {
+            setAddingProduct(false);
+            setEditingProductId(null);
+          }}
+          onSaved={refresh}
+        />
+      )}
     </>
+  );
+}
+
+function ArchiveProductButton({
+  product,
+  onArchived,
+}: {
+  product: CatalogProduct;
+  onArchived: (id: string) => void;
+}) {
+  const popup = usePopup();
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+
+  async function archive() {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(true);
+    try {
+      const accepted = await popup.confirm(
+        `Xóa “${product.name}” khỏi danh mục? Bạn vẫn có thể xem lịch sử phân tích trong mục Đã lưu trữ.`,
+        "Xóa sản phẩm",
+      );
+      if (!accepted) return;
+      await api(`products/${encodeURIComponent(product.id)}`, { method: "DELETE" });
+      onArchived(product.id);
+      notifyChanged();
+      popup.notify("Bạn có thể tìm sản phẩm trong mục Đã lưu trữ.", "Đã xóa khỏi danh mục");
+    } catch (error) {
+      popup.notify((error as Error).message, "Không thể xóa sản phẩm");
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className="button danger small"
+      aria-label={`Xóa ${product.name} khỏi danh mục`}
+      disabled={pending}
+      onClick={archive}
+    >
+      Xóa
+    </button>
   );
 }

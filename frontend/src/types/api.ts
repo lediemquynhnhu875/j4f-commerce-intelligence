@@ -24,12 +24,14 @@ export type Product = {
   description: string | null;
   brand: string | null;
   price: string | null;
+  original_price?: string | null;
   currency: string;
   quantity_sold: string | null;
   rating_average: string | null;
   review_count: number | null;
   thumbnail_url: string | null;
   observed_at: string | null;
+  archived_at?: string | null;
   sales_scope: string;
   sales_label_verified: boolean;
   number_of_images: number | null;
@@ -137,15 +139,24 @@ export type AnalysisWorkspace = {
   timeline: AnalysisPoint[];
   latest: ProductAnalysis | null;
 };
-export type CatalogProduct = Pick<Product,
-  "id" | "store_id" | "name" | "category_id" | "price" | "currency" |
-  "source_product_id" | "thumbnail_url" | "quantity_sold" | "rating_average" | "review_count"
+export type CatalogProduct = Pick<
+  Product,
+  | "id"
+  | "store_id"
+  | "name"
+  | "category_id"
+  | "price"
+  | "currency"
+  | "source_product_id"
+  | "thumbnail_url"
+  | "quantity_sold"
+  | "rating_average"
+  | "review_count"
 > & {
   latest_status: string | null;
   product_type: string | null;
   action_titles: string[];
 };
-
 
 export type StoreOverview = {
   summary: WorkspaceSummary | null;
@@ -161,7 +172,10 @@ export type StoreOverview = {
     status_counts: Record<string, number>;
   } | null;
   categories: { id: string; name: string; count: number }[];
-  priority: (Pick<Product, "id" | "name" | "source_product_id" | "thumbnail_url"> & {
+  priority: (Pick<
+    Product,
+    "id" | "name" | "source_product_id" | "thumbnail_url"
+  > & {
     analysis_id: string;
     classification: string | null;
     observed_sold: unknown;
@@ -169,13 +183,58 @@ export type StoreOverview = {
     sales_gap: string | null;
     status: string;
   })[];
-  suggestions: (Pick<Action, "id" | "type" | "status" | "title" | "analysis_id"> & {
+  suggestions: (Pick<
+    Action,
+    "id" | "type" | "status" | "title" | "analysis_id"
+  > & {
     product_id: string;
     product_name: string;
     evidence: unknown;
   })[];
 };
 
+export type WorkspaceNotifications = {
+  declined: {
+    product_id: string;
+    product_name: string;
+    analysis_id: string;
+    analyzed_at: string;
+    prev_sold: string | null;
+    latest_sold: string | null;
+    prev_status: string;
+    latest_status: string;
+  }[];
+  pending_reanalysis: {
+    product_id: string;
+    product_name: string;
+    updated_at: string;
+    has_analysis: boolean;
+  }[];
+  completed: {
+    analysis_id: string;
+    product_id: string;
+    product_name: string;
+    status: string;
+    analyzed_at: string;
+    action_count: number;
+  }[];
+  welcome?: {
+    store_name: string;
+    created_at: string;
+  } | null;
+  ml_configured: boolean;
+};
+
+export type AdminNotifications = {
+  ml_configured: boolean;
+  suspended_accounts: number;
+  recent_batches: {
+    store_id: string;
+    store_name: string;
+    product_count: number;
+    completed_at: string;
+  }[];
+};
 export type Dataset = {
   systemSummary?: SystemSummary;
   stores?: Store[];
@@ -187,24 +246,113 @@ export type Dataset = {
 };
 
 // Catalog list summaries deliberately omit frozen evidence and action audit payloads.
-export type CatalogAnalysis = Pick<Analysis, "id" | "product_id" | "status" | "product_type" | "analyzed_at">;
+export type CatalogAnalysis = Pick<
+  Analysis,
+  "id" | "product_id" | "status" | "product_type" | "analyzed_at"
+>;
 export type CatalogAction = Pick<Action, "id" | "analysis_id" | "title">;
-export type CatalogData = { products: Product[]; categories: Category[]; analyses: CatalogAnalysis[]; actions: CatalogAction[] };
-export type CatalogQuery = { q: string; category_id: string; status: string; type: string; sort: "" | "price" | "sales"; analysable_only: boolean; page: number; limit: number };
+export type CatalogData = {
+  products: Product[];
+  categories: Category[];
+  analyses: CatalogAnalysis[];
+  actions: CatalogAction[];
+};
+export type CatalogQuery = {
+  q: string;
+  category_id: string;
+  status: string;
+  type: string;
+  sort: "" | "price" | "sales";
+  analysable_only: boolean;
+  page: number;
+  limit: number;
+};
 export type CatalogResponse = List<Product> & {
-  categories: Category[]; analyses: CatalogAnalysis[]; actions: CatalogAction[]; store: Store;
+  categories: Category[];
+  analyses: CatalogAnalysis[];
+  actions: CatalogAction[];
+  store: Store;
   facets: { statuses: string[]; types: string[] };
   summary: { total: number; undecided_count: number; proposed_actions: number };
 };
 
-export type OverviewAnalysis=Pick<Analysis,'id'|'product_id'|'status'|'status_schema_version'|'product_type'|'priority_score'|'reference_sold'|'sales_gap'|'analyzed_at'|'input_snapshot_json'>;
-export type OverviewAction=Pick<Action,'id'|'analysis_id'|'type'|'title'|'status'|'original_suggestion_json'>;
-export type OverviewData={products:Product[];analyses:OverviewAnalysis[];actions:OverviewAction[];categories:Category[]};
-export type OverviewSummary={total:number;analyzed_products:number;no_reference:number;has_ml:boolean;last_analysis_at:string|null;review_products:number;active_actions:number;in_progress:number;proposed:number;global_proposed:number;status_counts:Record<string,number>;categories:{id:string;name:string;count:number}[]};
-export type OverviewResponse={store:Store;data:OverviewData;summary:OverviewSummary};
-export type ProductOption=Pick<Product,'id'|'name'>;
-export type AnalysisOption=Pick<Analysis,'id'|'product_id'|'status'|'analyzed_at'|'product'>;
-export type DetailResponse={store:Store;proposed_actions:number;data:Dataset;history:Pick<Analysis,'id'|'product_id'|'status'|'analyzed_at'>[];history_pagination:List<never>['pagination'];actions_pagination:List<never>['pagination']};
-export type WorkData={products:Product[];analyses:Pick<Analysis,'id'|'product_id'|'product'>[];actions:Action[]};
-export type WorkQuery={q:string;status:string;type:string;page:number;limit:number};
-export type WorkResponse={store:Store;data:WorkData;pagination:List<never>['pagination'];summary:{total:number;states:Record<string,number>};facets:{types:string[]};filtered_states:Record<string,number>};
+export type OverviewAnalysis = Pick<
+  Analysis,
+  | "id"
+  | "product_id"
+  | "status"
+  | "status_schema_version"
+  | "product_type"
+  | "priority_score"
+  | "reference_sold"
+  | "sales_gap"
+  | "analyzed_at"
+  | "input_snapshot_json"
+>;
+export type OverviewAction = Pick<
+  Action,
+  | "id"
+  | "analysis_id"
+  | "type"
+  | "title"
+  | "status"
+  | "original_suggestion_json"
+>;
+export type OverviewData = {
+  products: Product[];
+  analyses: OverviewAnalysis[];
+  actions: OverviewAction[];
+  categories: Category[];
+};
+export type OverviewSummary = {
+  total: number;
+  analyzed_products: number;
+  no_reference: number;
+  has_ml: boolean;
+  last_analysis_at: string | null;
+  review_products: number;
+  active_actions: number;
+  in_progress: number;
+  proposed: number;
+  global_proposed: number;
+  status_counts: Record<string, number>;
+  categories: { id: string; name: string; count: number }[];
+};
+export type OverviewResponse = {
+  store: Store;
+  data: OverviewData;
+  summary: OverviewSummary;
+};
+export type ProductOption = Pick<Product, "id" | "name">;
+export type AnalysisOption = Pick<
+  Analysis,
+  "id" | "product_id" | "status" | "analyzed_at" | "product"
+>;
+export type DetailResponse = {
+  store: Store;
+  proposed_actions: number;
+  data: Dataset;
+  history: Pick<Analysis, "id" | "product_id" | "status" | "analyzed_at">[];
+  history_pagination: List<never>["pagination"];
+  actions_pagination: List<never>["pagination"];
+};
+export type WorkData = {
+  products: Product[];
+  analyses: Pick<Analysis, "id" | "product_id" | "product">[];
+  actions: Action[];
+};
+export type WorkQuery = {
+  q: string;
+  status: string;
+  type: string;
+  page: number;
+  limit: number;
+};
+export type WorkResponse = {
+  store: Store;
+  data: WorkData;
+  pagination: List<never>["pagination"];
+  summary: { total: number; states: Record<string, number> };
+  facets: { types: string[] };
+  filtered_states: Record<string, number>;
+};

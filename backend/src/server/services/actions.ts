@@ -14,7 +14,7 @@ const transitions: Record<string, string[]> = {
   cancelled: [],
 };
 export async function listActions(page:number,limit:number,analysisId:string|undefined,actor:Account) {
-  const filter=`$1::bigint IS NOT NULL AND ${productScope(actor,"p")}`+(analysisId?" AND a.analysis_id=$2":"");
+  const filter=`$1::bigint IS NOT NULL AND ${productScope(actor,"p")}`+(analysisId?" AND a.analysis_id=$2":" AND p.archived_at IS NULL");
   const args:unknown[]=[actor.id,...(analysisId?[analysisId]:[])];
   const from="FROM improvement_actions a JOIN product_analyses pa ON pa.id=a.analysis_id JOIN products p ON p.id=pa.product_id";
   const result=await pool().query(`SELECT a.* ${from} WHERE ${filter} ORDER BY a.id LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,limit,(page-1)*limit]);
@@ -36,7 +36,7 @@ export async function listActionCards(
       WHERE s.owner_user_id=$1 AND s.is_active
     ), work AS MATERIALIZED (
       SELECT w.id,w.type,w.status,w.title,w.updated_at,w.analysis_id
-      FROM scope s JOIN products p ON p.store_id=s.id
+      FROM scope s JOIN products p ON p.store_id=s.id AND p.archived_at IS NULL
       JOIN product_analyses a ON a.product_id=p.id
       JOIN improvement_actions w ON w.analysis_id=a.id
     ), matched AS MATERIALIZED (
@@ -99,6 +99,12 @@ export async function createAction(
 ) {
   return transaction(async (client) => {
     await assertRecord(actor,"analyses",String(data.analysis_id),client);
+    const { rows: [product] } = await client.query(
+      `SELECT p.id FROM product_analyses a JOIN products p ON p.id=a.product_id
+       WHERE a.id=$1 AND p.archived_at IS NULL FOR SHARE OF p`,
+      [data.analysis_id],
+    );
+    if (!product) missing();
     await assertAssignee(actor,String(data.analysis_id),data.assigned_to,client);
     const row = await insert(client, "improvement_actions", {
       ...data,
@@ -121,7 +127,9 @@ export async function patchAction(
   return transaction(async (client) => {
     await assertRecord(actor,"actions",recordId,client);
     const found = await client.query(
-      "SELECT * FROM improvement_actions WHERE id=$1 FOR UPDATE",
+      `SELECT w.* FROM improvement_actions w JOIN product_analyses a ON a.id=w.analysis_id
+       JOIN products p ON p.id=a.product_id
+       WHERE w.id=$1 AND p.archived_at IS NULL FOR UPDATE OF w FOR SHARE OF p`,
       [recordId],
     );
     if (!found.rows[0]) missing();

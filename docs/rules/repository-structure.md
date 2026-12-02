@@ -4,11 +4,15 @@
 
 - Next.js serves the connected frontend and isolated previews in `frontend/` and web API in `backend/`.
 - The web backend owns application logic, PostgreSQL access on Neon, and user actions.
-- Python/FastAPI serves experimental inference from `ml/src/serving/` and reuses the trained Model A and offline scoring rules.
+- Python/FastAPI serves experimental inference from `ml/src/serving/app.py` and
+  `inference.py`, reusing the trained Model A and offline scoring rules.
+  `ml/src/serving/bundle.py` and `scorer.py` add frozen-bundle loading and
+  single-product scoring against the frozen corpus; wiring them into the
+  FastAPI app is still pending.
 - The backend has a verified PostgreSQL REST runtime; the frontend uses a same-origin cookie proxy.
 - See [the current scope amendment](../decisions/0004-shared-catalog-backend.md).
 
-## `backend/` - Mai, with Nhung for model integration
+## `backend/` - Mai, with Như for model integration
 
 - `src/app/api/v1/`: thin Next.js HTTP route; delegates to server router/services.
 - `src/server/config.ts`, `db.ts`, `auth.ts`: configuration, pooled SQL and sessions.
@@ -36,27 +40,49 @@
 - `src/types/`: shared TypeScript types.
 - `tests/`: web UI and web API tests.
 
-## `ml/` - Nhung
+## `ml/` - Như
 
 - `notebooks/`: numbered exploration notebooks; no production logic.
+- `experiments/<workstream>/`: throwaway measurement scripts kept for
+  reproducibility of documented findings; no production logic, not imported
+  by `src/`. Each directory carries a README stating its inputs and what each
+  script measured.
 - `src/data/`: merge, validation, and cleaning steps.
 - `src/taxonomy/`: product-type assignment.
 - `src/peers/`: comparable-product retrieval.
 - `src/models/`: baselines, training, prediction, and evaluation.
 - `src/scoring/`: status assignment, evidence, and recommendation rules.
+- `src/serving/`: `app.py` and `inference.py` are the experimental FastAPI
+  inference service. `bundle.py` and `scorer.py` freeze a trained model version
+  together with the corpus state it needs - retrieval index, baselines,
+  taxonomy classifier, conformal bound - and score one product against it,
+  fitting nothing at request time; the service does not use them yet.
+- `src/retrain/`: scheduled retraining job (training set A', gates, candidate packing) and the
+  GitHub Actions workflow template for the private model-asset repository.
 - `tests/`: deterministic tests for transformations and scoring.
-- `artifacts/`: generated models and vectorizers; not committed.
+- `artifacts/`: generated models, vectorizers and the serving bundle; not
+  committed. `reference_models.joblib` holds the estimators and the calibrated
+  bound; `serving_bundle.joblib` adds the corpus state and is what a service
+  loads. Both must be distributed outside Git.
 
-## `data/` - Mai and Nhung
+## `data/` - Mai and Như
 
 - `raw/`: untouched source CSV files.
 - `interim/`: intermediate outputs used for debugging.
 - `processed/`: clean products and final product scores.
 - `samples/`: small anonymized fixtures that may be committed for tests and UI work.
 
-## `docs/` - Như
+## `docs/` - Nhung
 
 - Product requirements, architecture, data contracts, decisions, evaluation results, test cases, and demo material.
+- `guides/`: end-user guides (the Vietnamese User/Admin guide).
+- `release-notes/`: notes shipped with individual updates; `patches/` holds
+  patch-archive instructions. Do not add new `README_*` files at the root.
+- `competition/`: AISC 2026 slides, write-ups and presentation script. These
+  were added after the note below and have not been reviewed as a report.
+- `assets/diagrams/` for diagrams; `assets/readme/` for root README graphics.
+- The repository root holds only the README, agent rules and build/config
+  files; documents and media go under `docs/`.
 - Use available reports as sources. No complete project/competition report was
   found in the current checkout; do not claim it was reviewed.
 

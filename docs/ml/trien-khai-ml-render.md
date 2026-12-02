@@ -120,7 +120,7 @@ Luồng xử lý mỗi lần chạy một sản phẩm. File import dùng lại 
 | Sai SHA-256 khi tải ZIP | Đối chiếu tên file đã đính kèm và mã SHA-256 của chính file ZIP trên máy. |
 | Health check lỗi sau build | Xem log startup. Bundle, báo cáo và taxonomy/corpus phải cùng bộ. Kiểm tra phiên bản Python và thư viện hoặc giới hạn RAM. |
 | **Dịch vụ phân tích ML chưa được cấu hình** | Kiểm tra backend đã redeploy với hai biến `ML_SERVICE_URL` và `ML_SERVICE_TOKEN`. |
-| ML chưa sẵn sàng hoặc phản hồi quá lâu | Mở health check đến khi trả `ready`, rồi bấm lại. Backend chờ ML tối đa 30 giây và chỉ lưu sau khi nhận phản hồi hợp lệ. |
-| ML báo phản hồi không hợp lệ | Kiểm tra token giống nhau ở hai dịch vụ, kiểm tra URL backend đang gọi và log ML cùng thời điểm. |
+| ML chưa sẵn sàng hoặc phản hồi quá lâu | Mở health check đến khi trả `ready`, rồi bấm lại. Bản cập nhật chờ ML tối đa 90 giây ở backend và chờ backend tối đa 165 giây ở proxy Vercel cho yêu cầu phân tích. Backend chỉ lưu khi nhận phản hồi hợp lệ. |
+| ML báo lỗi kết nối hoặc phản hồi không hợp lệ | Xem `sellens-backend` → Logs và tìm `[ML inference]`. HTTP 401 từ ML cần kiểm tra hai service dùng cùng `ML_SERVICE_TOKEN`. Nếu HTTP 403 kèm `cloudflareChallenge: true`, request bị chặn trước khi vào FastAPI. |
 | **Chưa đủ dữ liệu** | Mở phần bằng chứng để xem lý do. Kiểm tra tên, danh mục, giá VND và số bán. Sản phẩm có thể thiếu nhóm tương đồng đủ tin cậy. |
 | Sản phẩm không còn dữ liệu cũ sau khi sửa file | Dùng lại đúng SKU ở dòng import, rồi chọn đúng mốc trên biểu đồ. Catalog cập nhật theo SKU, mỗi lần phân tích lưu bản dữ liệu riêng. |
