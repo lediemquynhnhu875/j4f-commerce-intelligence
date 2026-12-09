@@ -2,7 +2,23 @@
 
 Updated: 2026-12-10 (Asia/Saigon).
 
-## Peer-P25 Low-sales Status Enabled Across Components - 2026-12-10
+## README Banner Colours Match the Web App - 2026-12-10
+
+Requested by Như, Claude Code-assisted, branch
+`feature/docs-readme-banner-colors` from `main` at `88b2f99`. Documentation only.
+
+- `docs/assets/readme/banner.svg` now uses the web palette from
+  `frontend/src/app/globals.css`:
+  - light page background with pink and blue glows;
+  - the logo gradient `#8bb9ed → #afc8f2 → #e9adce`;
+  - the primary button gradient `#5367bd → #734eb1 → #a33f84`;
+  - text `#2e234d` and `#604681`.
+
+  Layout and wording are unchanged.
+- The README header badges use the same colours.
+- Verification: rendered the SVG in headless Chrome and checked the diff. Not
+  checked on GitHub itself, or in its dark mode.
+
 
 Same branch and owner as the ML part below. At Như's instruction, Claude Code
 also did the database/backend part (Mai's area) and the frontend part (Huy's
