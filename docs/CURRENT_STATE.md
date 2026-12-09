@@ -1,6 +1,54 @@
 # Project State and Handoff
 
-Updated: 2026-12-09 (Asia/Saigon).
+Updated: 2026-12-10 (Asia/Saigon).
+
+## Peer-P25 Low-sales Status, ML Part - 2026-12-10
+
+Owner Như (ML), Claude Code-assisted, branch `feature/ml-low-sales-peer-p25`
+from `main` at `12913a6`. Follows the 2026-12-05 mentor review. Scope
+amendment to F003 status rules (related to F003/T013, whose criteria keep six
+statuses). No task checkbox changed.
+
+Added the `low_sales_rule: peer_p25` option. It is **disabled by default**
+because it emits the new `below_peer_sales` status, which the database
+constraint, backend and frontend do not accept yet. Under this rule, a product
+that sold is flagged when it is below half of its selling peers' P25 and below
+the median of all its peers, and the P25 and median are both at least 5. Its
+price must be within 1/3-3x the peer median price; otherwise the status is
+`insufficient_data` with reason `peer_price_segment_mismatch`. Reviews do not
+split the status. Peer features gain `selling_peer_count` and
+`selling_peer_sales_p25`. See
+[decision 0014](decisions/0014-peer-p25-low-sales-status.md) and the
+[contract](rules/data-contracts.md#peer-p25-low-sales-rule-decision-0014).
+
+Evidence: three manual review rounds of 50 random flags each (one reviewer).
+Precision was 40%, then 64%, then 64% (95% CI 50-76%) for the final rule on an
+independent sample. Review files and guide are outside Git in
+`data/processed/review_queues/`.
+
+Verification: `python3 -m unittest discover -s ml/tests` ran 202 tests, OK; 2
+HTTP serving tests skipped because `ml/requirements-serve.txt` is not
+installed. Scoring the full 41,576-product snapshot with its own
+`minimum_mean_peer_similarity` (0.10):
+- The default rule reproduces every stored status and reason.
+- `peer_p25` flags 441 products, the same set as the exploratory script,
+  including all 50 round-3 products.
+- 62 products get `peer_price_segment_mismatch`.
+
+With the current `pipeline.yml` value (0.11), the rule flags 419 products.
+
+Unverified or open:
+- Live serving was not run.
+- No bundle was rebuilt.
+- A second reviewer has not labelled any round.
+
+Next steps before enabling:
+- Database migration and backend status lists (Mai).
+- Labels, colour and copy for the status and the new reason (Huy).
+- Rebuild the bundle with the rule on and re-import analyses (Như, Mai).
+
+Local note: the requesting contributor's earlier uncommitted edits to this file
+and `docs/README.md` are in `git stash` and will conflict here when popped.
 
 ## Sellens Logo Gradient - 2026-12-09
 
@@ -763,7 +811,13 @@ Historical planning evidence: [planning audit](verification/planning-audit.md).
 
 ## Active Tasks
 
-Current suggestion-card request: requesting contributor, Codex-assisted,
+Current ML request: Như, Claude Code-assisted, branch
+`feature/ml-low-sales-peer-p25`. Scope: peer-P25 low-sales rule (decision
+0014), implemented in ML behind a disabled switch. Status: ML part done and
+verified, awaiting commit and PR review. Enabling it is blocked on database, backend
+(Mai) and frontend (Huy) support; no assignment made for them yet.
+
+Previous suggestion-card request: requesting contributor, Codex-assisted,
 continuing the connected F006/T011 presentation amendment on `first_demo`.
 Scope: show the linked product thumbnail before its name in work cards, with
 existing missing/broken-image fallback and responsive list/Kanban rendering.
