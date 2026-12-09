@@ -8,6 +8,13 @@ taxonomy_min_accuracy: 0.85
 positive_rating_threshold: 4.0
 minimum_review_evidence: 10
 high_sale_probability_threshold: 0.50
+# `lower_bound` (current) or `peer_p25` (decision 0014). Keep `lower_bound` until
+# the backend and frontend accept the `below_peer_sales` status.
+low_sales_rule: lower_bound
+low_sales_minimum_peer_median: 5.0
+low_sales_minimum_selling_peer_p25: 5.0
+low_sales_maximum_ratio_to_p25: 0.5
+low_sales_price_band: 3.0
 prediction_coverage: 0.90
 model_folds: 5
 text_max_features: 50000

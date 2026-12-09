@@ -19,6 +19,34 @@ STATUS_LABELS_VI = {
     "insufficient_data": "Chưa đủ dữ liệu",
 }
 
+# Decision 0014. Under `low_sales_rule: peer_p25` a product that has sold is
+# compared with its own peers' sales, and review feedback no longer splits the
+# low-sales status: in the snapshot every product the rule flags has fewer than
+# ten reviews, because reviews accumulate with sales (Spearman 0.815). The two
+# feedback-split statuses are therefore never emitted under this rule.
+PEER_P25_LOW_SALES_STATUS = "below_peer_sales"
+PEER_P25_STATUS_LABELS_VI = {
+    PEER_P25_LOW_SALES_STATUS: "Bán thấp hơn sản phẩm tương tự",
+    "performing_well": "Đang tốt",
+    "untapped_potential": "Tiềm năng chưa khai thác",
+    "difficult_to_sell": "Khó bán theo dữ liệu",
+    "insufficient_data": "Chưa đủ dữ liệu",
+}
+LOW_SALES_RULES = ("lower_bound", "peer_p25")
+
+
+def status_labels(config: PipelineConfig) -> dict[str, str]:
+    """The statuses the configured low-sales rule can emit, with display labels."""
+    _check_low_sales_rule(config)
+    return PEER_P25_STATUS_LABELS_VI if config.low_sales_rule == "peer_p25" else STATUS_LABELS_VI
+
+
+def _check_low_sales_rule(config: PipelineConfig) -> None:
+    if config.low_sales_rule not in LOW_SALES_RULES:
+        raise ValueError(
+            f"Unknown low_sales_rule {config.low_sales_rule!r}; expected one of {LOW_SALES_RULES}"
+        )
+
 STATUS_REASONS_VI = {
     "out_of_scope_product": "Sản phẩm nằm ngoài phạm vi phân tích thời trang của dự án.",
     "unresolved_product_type": "Chưa xác định được loại sản phẩm để xây cơ sở so sánh đáng tin cậy.",
@@ -34,6 +62,15 @@ STATUS_REASONS_VI = {
     "missing_observed_sales": "Chưa có số lượng bán hợp lệ để so sánh.",
     "missing_reference_prediction": "Chưa có dự đoán tham chiếu hợp lệ cho sản phẩm.",
     "peer_quality_failed": "Chưa đủ cơ sở so sánh từ nhóm sản phẩm tương đồng.",
+    "sales_below_selling_peer_reference": (
+        "Lượng bán thấp hơn mức giữa của nhóm sản phẩm tương tự và chưa bằng một nửa "
+        "mức bán thấp (phân vị 25) của các sản phẩm tương tự đã có bán."
+    ),
+    "sales_not_below_peer_reference": "Lượng bán không thấp rõ rệt so với nhóm sản phẩm tương tự.",
+    "peer_price_segment_mismatch": (
+        "Lượng bán thấp hơn nhóm sản phẩm tương tự, nhưng giá sản phẩm chênh quá xa "
+        "giá giữa của nhóm nên chưa so sánh được."
+    ),
 }
 
 # How well this snapshot supports each rule's premise, measured with the what-if
@@ -97,6 +134,7 @@ def _tier(rule_id: str) -> str:
 EMPTY_DESCRIPTION_LENGTH = 5
 
 SCORING_RULES_VERSION = "rule-based-v2-good-peer-video"
+PEER_P25_SCORING_RULES_VERSION = "rule-based-v3-peer-p25"
 
 ANALYSIS_LIMITATION_VI = (
     "Trạng thái và đề xuất là giả thuyết cần rà soát từ dữ liệu snapshot; "
@@ -122,7 +160,7 @@ def _boolean(value: Any) -> bool | None:
     )
 
 
-def _evidence(row: pd.Series) -> list[dict[str, Any]]:
+def _evidence(row: pd.Series, peer_sales: bool = False) -> list[dict[str, Any]]:
     comparisons = [
         ("price", "peer_median_price"),
         ("discount_rate", "peer_median_discount_rate"),
@@ -169,6 +207,15 @@ def _evidence(row: pd.Series) -> list[dict[str, Any]]:
         "peer_count": _number(row.get("peer_count")),
         "mean_peer_similarity": _number(row.get("mean_peer_similarity")),
     })
+    if peer_sales:
+        # Only under the peer_p25 rule, so the lower_bound output is unchanged.
+        evidence.append({
+            "metric": "peer_sales",
+            "observed": _number(row.get("quantity_sold")),
+            "peer_median": _number(row.get("peer_median_quantity_sold")),
+            "selling_peer_sales_p25": _number(row.get("selling_peer_sales_p25")),
+            "selling_peer_count": _number(row.get("selling_peer_count")),
+        })
     return evidence
 
 
@@ -365,6 +412,9 @@ def _status(row: pd.Series, config: PipelineConfig) -> tuple[str, str]:
             return "untapped_potential", "zero_sales_high_reference_probability"
         return "difficult_to_sell", "zero_sales_low_reference_probability"
 
+    if config.low_sales_rule == "peer_p25":
+        return _peer_p25_status(row, sales, config)
+
     if sales >= lower:
         return "performing_well", "sales_not_below_prediction_interval"
 
@@ -377,11 +427,46 @@ def _status(row: pd.Series, config: PipelineConfig) -> tuple[str, str]:
     return "low_rating_low_sales", "low_rating_sales_below_lower_bound"
 
 
+def _peer_p25_status(row: pd.Series, sales: float, config: PipelineConfig) -> tuple[str, str]:
+    """Decision 0014: low when well below the peers that sell, and below the group.
+
+    Each condition answers a failure seen in manual review. Half of a P25 of at
+    least five orders is the core test; the peer median keeps a product that
+    out-sells most of its group from being flagged against the few peers that
+    sell; the minimum median keeps a gap of one or two orders from counting; the
+    price band withholds a verdict when the peers sit in another price segment.
+    Reviews are not read here.
+    """
+    median = _number(row.get("peer_median_quantity_sold"))
+    p25 = _number(row.get("selling_peer_sales_p25"))
+    low = (
+        median is not None and p25 is not None
+        and p25 >= config.low_sales_minimum_selling_peer_p25
+        and median >= config.low_sales_minimum_peer_median
+        and sales < median
+        and sales < config.low_sales_maximum_ratio_to_p25 * p25
+    )
+    if not low:
+        return "performing_well", "sales_not_below_peer_reference"
+    price = _number(row.get("price"))
+    peer_price = _number(row.get("peer_median_price"))
+    band = config.low_sales_price_band
+    comparable = (
+        price is not None and peer_price is not None and price > 0 and peer_price > 0
+        and 1 / band <= price / peer_price <= band
+    )
+    if not comparable:
+        return "insufficient_data", "peer_price_segment_mismatch"
+    return PEER_P25_LOW_SALES_STATUS, "sales_below_selling_peer_reference"
+
+
 def score_products(
     peer_features: pd.DataFrame,
     model_predictions: pd.DataFrame | None,
     config: PipelineConfig,
 ) -> pd.DataFrame:
+    labels = status_labels(config)
+    peer_p25 = config.low_sales_rule == "peer_p25"
     scored = peer_features.copy().reset_index(drop=True)
     if model_predictions is not None:
         predictions = model_predictions.reset_index(drop=True)
@@ -426,7 +511,7 @@ def score_products(
         scored[column] = values.where(np.isfinite(values), np.nan)
     statuses = scored.apply(lambda row: _status(row, config), axis=1)
     scored["status"] = statuses.map(lambda value: value[0])
-    scored["status_label_vi"] = scored["status"].map(STATUS_LABELS_VI)
+    scored["status_label_vi"] = scored["status"].map(labels)
     scored["status_reason"] = statuses.map(lambda value: value[1])
     scored["status_explanation_vi"] = scored["status_reason"].map(STATUS_REASONS_VI)
     probability_threshold = f"{config.high_sale_probability_threshold:.0%}"
@@ -436,7 +521,7 @@ def score_products(
             "50%", probability_threshold, regex=False
         )
     scored["analysis_is_hypothesis"] = True
-    scored["scoring_rules_version"] = SCORING_RULES_VERSION
+    scored["scoring_rules_version"] = PEER_P25_SCORING_RULES_VERSION if peer_p25 else SCORING_RULES_VERSION
     scored["analysis_limitations_vi"] = ANALYSIS_LIMITATION_VI
     unsupported = scored["peer_insufficient_data"] | scored["status_reason"].isin(
         {"missing_reference_prediction", "missing_observed_sales"}
@@ -450,7 +535,7 @@ def score_products(
     ) * scored["sale_probability"].fillna(0)
     scored.loc[scored["insufficient_data"], "opportunity_score"] = np.nan
     scored["evidence"] = scored.apply(
-        lambda row: json.dumps(_evidence(row), ensure_ascii=False, allow_nan=False), axis=1
+        lambda row: json.dumps(_evidence(row, peer_p25), ensure_ascii=False, allow_nan=False), axis=1
     )
     scored["recommendations"] = scored.apply(
         lambda row: json.dumps(_recommendations(row, config), ensure_ascii=False, allow_nan=False), axis=1

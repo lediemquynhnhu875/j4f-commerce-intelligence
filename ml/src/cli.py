@@ -15,8 +15,8 @@ from ml.src.evaluation.development import (
 from ml.src.evaluation.review_queues import create_review_queues, evaluate_review_queues
 from ml.src.models.reference import train_reference_models
 from ml.src.peers.build import build_peer_features
-from ml.src.peers.build import add_peer_action_features
-from ml.src.scoring.status import STATUS_LABELS_VI, score_products
+from ml.src.peers.build import PEER_ACTION_COLUMNS, add_peer_action_features
+from ml.src.scoring.status import score_products, status_labels
 from ml.src.serving.bundle import (
     build_serving_bundle,
     load_serving_bundle,
@@ -220,7 +220,7 @@ def score(
 ) -> pd.DataFrame:
     peer_features = _read_csv(processed_dir / "peer_features.csv")
     prediction_path = processed_dir / "model_predictions.csv"
-    if "good_peer_video_share" not in peer_features:
+    if not PEER_ACTION_COLUMNS.issubset(peer_features.columns):
         peer_features = add_peer_action_features(peer_features)
     predictions = None if baseline_only else _read_csv(prediction_path)
     scored = score_products(peer_features, predictions, config)
@@ -233,7 +233,7 @@ def score(
         "scored_at": scored["scored_at"].iloc[0] if len(scored) else None,
         "model_versions": scored["model_version"].dropna().unique().tolist(),
         "scoring_rules_versions": scored["scoring_rules_version"].dropna().unique().tolist(),
-        "status_counts": {status: int(scored["status"].eq(status).sum()) for status in STATUS_LABELS_VI},
+        "status_counts": {status: int(scored["status"].eq(status).sum()) for status in status_labels(config)},
         "status_reason_counts": scored["status_reason"].value_counts().to_dict(),
         "products_with_recommendations": int(recommendations.map(bool).sum()),
         "recommendation_count": int(recommendations.map(len).sum()),
@@ -287,7 +287,7 @@ def build_serving(
     has never seen without reading the raw snapshot.
     """
     peer_features = _read_csv(processed_dir / "peer_features.csv")
-    if "good_peer_video_share" not in peer_features:
+    if not PEER_ACTION_COLUMNS.issubset(peer_features.columns):
         peer_features = add_peer_action_features(peer_features)
     models_path = Path(artifact_dir) / "reference_models.joblib"
     if not models_path.exists():
