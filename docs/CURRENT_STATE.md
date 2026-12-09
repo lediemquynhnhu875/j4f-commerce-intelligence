@@ -2,6 +2,63 @@
 
 Updated: 2026-12-10 (Asia/Saigon).
 
+## Peer-P25 Low-sales Status Enabled Across Components - 2026-12-10
+
+Same branch and owner as the ML part below. At Như's instruction, Claude Code
+also did the database/backend part (Mai's area) and the frontend part (Huy's
+area), so the rule can reach the web. Mai and Huy should review those files in
+the PR.
+
+Changes:
+- `ml/config/pipeline.yml` sets `low_sales_rule: peer_p25`.
+- `/v1/infer` `comparison` now includes `selling_peer_*`.
+- New migration `backend/db/migrations/009_below_peer_sales_status.sql` admits
+  `below_peer_sales` for `ml_v2`.
+- Backend: `mlStatuses`, notification low-sales list and
+  `prepare-ml-import.py` (status list, `selling_peer_*` in comparison).
+- Frontend:
+  - status label and colour;
+  - a quick filter replaces "Phản hồi tốt nhưng bán thấp", which the new rule
+    no longer emits;
+  - a `peer_sales` evidence row in `analysis.tsx`;
+  - the `peer_price_segment_mismatch` explanation in `insufficient-data.ts`.
+- New served-path tests in `ml/tests/test_live_serving.py`.
+
+Verification:
+- `python3 -m unittest discover -s ml/tests`: 204 tests OK in a temporary venv
+  with `requirements.txt` and `ml/requirements-serve.txt`, HTTP tests included.
+- `npm test` in `backend`: 23 pass.
+- `backend/tests/test_prepare_ml_import.py`: 6 OK.
+- `tsc --noEmit` on backend and frontend: no source errors; only stale
+  generated `.next/types` errors.
+
+Neon migration (2026-12-10, with Như's approval):
+- `009_below_peer_sales_status` is applied, and the constraint now admits
+  `below_peer_sales`.
+- `npm run migrate` refused to run, and its transaction rolled back. The
+  checksums of applied `005_catalog_paging.sql` and `006_workspace_pages.sql`
+  differ from the local files. Both were last changed in commit `30c2c47`
+  (Mai) and applied on 2026-11-29.
+- 009 was applied on its own, as the runner would apply it: advisory lock,
+  SQL, then a `sellens_migrations` row with its checksum, in one transaction.
+- The checksum drift is still open for Mai. Until it is reconciled,
+  `npm run migrate` fails.
+
+Not verified:
+- No serving archive was packed: `clean_products.csv` and the live archive are
+  not on this machine.
+- Playwright suites were not run.
+
+Deployment order:
+1. Migration 009 on Neon (done).
+2. Merge and deploy backend, frontend and serving code. Older serving code
+   rejects the unknown `low_sales_rule` key.
+3. Publish a serving archive whose `pipeline.yml` has `low_sales_rule: peer_p25`
+   and update `ML_ASSET_*` on Render.
+
+Stored analyses keep their old status until a product is re-analysed or a new
+import run (new run key) is made.
+
 ## Peer-P25 Low-sales Status, ML Part - 2026-12-10
 
 Owner Như (ML), Claude Code-assisted, branch `feature/ml-low-sales-peer-p25`
@@ -813,9 +870,9 @@ Historical planning evidence: [planning audit](verification/planning-audit.md).
 
 Current ML request: Như, Claude Code-assisted, branch
 `feature/ml-low-sales-peer-p25`. Scope: peer-P25 low-sales rule (decision
-0014), implemented in ML behind a disabled switch. Status: ML part done and
-verified, awaiting commit and PR review. Enabling it is blocked on database, backend
-(Mai) and frontend (Huy) support; no assignment made for them yet.
+0014), enabled in config with database, backend and frontend support done on
+the same branch at Như's instruction. Status: done locally and verified; awaiting
+commit, PR review by Mai and Huy, Neon migration and deployment.
 
 Previous suggestion-card request: requesting contributor, Codex-assisted,
 continuing the connected F006/T011 presentation amendment on `first_demo`.

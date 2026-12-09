@@ -17,7 +17,7 @@ RULES = {
     'review_quality_feedback': 'inspect_reviews',
     'review_visibility_and_stock': 'verify_listing_and_stock',
 }
-STATUSES = {'positive_feedback_low_sales', 'low_rating_low_sales', 'performing_well',
+STATUSES = {'positive_feedback_low_sales', 'low_rating_low_sales', 'below_peer_sales', 'performing_well',
             'untapped_potential', 'difficult_to_sell', 'insufficient_data'}
 INPUT_FIELDS = '''product_id source_product_id product_name product_type seller_id brand price
 original_price description quantity_sold observed_sales rating_average review_count image_count
@@ -112,7 +112,7 @@ def normalize(p, status, actions):
                      'is_eligible': False, 'needs_review': True, 'model_version': p['model_version'],
                      'pipeline_version': p['scoring_rules_version'], 'scored_at': p['scored_at'], 'analyzed_at': p['scored_at'],
                      'input_snapshot_json': {k: p.get(k) for k in INPUT_FIELDS},
-                     'comparison_json': {k: v for k, v in p.items() if k.startswith(('peer_', 'good_peer_')) or k == 'mean_peer_similarity'},
+                     'comparison_json': {k: v for k, v in p.items() if k.startswith(('peer_', 'good_peer_', 'selling_peer_')) or k == 'mean_peer_similarity'},
                      'evidence_json': {'items': p.get('evidence', []), 'status_reason': p['status_reason'], 'explanation': p['status_explanation_vi']},
                      'config_json': {'prediction_origin': 'unavailable', 'quality_acceptance': False,
                                      'analysis_is_hypothesis': True, 'valid_for_model': p.get('valid_for_model'),

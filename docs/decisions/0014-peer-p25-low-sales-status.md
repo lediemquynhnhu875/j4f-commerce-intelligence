@@ -3,8 +3,11 @@
 Date 2026-12-10 (Asia/Saigon).
 Owner Như (data science/ML), Claude Code-assisted. Affected owners: Mai
 (backend, database), Huy (frontend), Nhung (reports, demo).
-Status: ML rule implemented behind `low_sales_rule: peer_p25`, **off by
-default**. Backend, database and frontend support pending.
+Status: enabled in `ml/config/pipeline.yml` (`low_sales_rule: peer_p25`) on
+2026-12-10, together with database, backend and frontend support. At the
+requesting contributor's instruction, the database, backend and frontend parts
+were done in the same branch instead of by Mai and Huy, who still review them.
+Not yet deployed.
 
 ## Context
 
@@ -96,18 +99,27 @@ low-sales products under the deployed rule.
 
 ## Consequences
 
-- **Default stays `lower_bound`.** `below_peer_sales` is a new status value.
-  The `product_analyses_status_check` constraint in
-  `backend/db/migrations/002_ml_sample.sql`, the backend status lists in
-  `backend/src/server/ml-sample.ts` and `services/notifications.ts`, and the
-  frontend labels and colours in `frontend/src/lib/api-client.ts` and
-  `status-colors.ts` reject or ignore it. Enabling the rule before those
-  change would break imports and live scoring.
-- Enabling requires: a migration admitting `below_peer_sales` and the reason
-  codes below (Mai); labels, colour and copy for the status and for
-  `peer_price_segment_mismatch` in `frontend/src/lib/insufficient-data.ts`
-  (Huy); a serving bundle whose `pipeline.yml` sets the rule, and a re-import of
-  stored analyses (Như, Mai).
+- **`PipelineConfig` still defaults to `lower_bound`**, so a bundle whose
+  `pipeline.yml` omits the key keeps the earlier rule. The repository
+  `pipeline.yml` sets `peer_p25`.
+- Support for `below_peer_sales`:
+  - `backend/db/migrations/009_below_peer_sales_status.sql` admits it in
+    `product_analyses_status_check`.
+  - `mlStatuses` (`backend/src/server/ml-sample.ts`), the notification
+    low-sales list and `backend/scripts/prepare-ml-import.py` accept it.
+  - The frontend has its label, colour, quick filter, `peer_sales` evidence
+    row and the `peer_price_segment_mismatch` explanation.
+  - `/v1/infer` returns `selling_peer_count` and `selling_peer_sales_p25` in
+    `comparison`.
+- Deployment order matters:
+  1. Migration 009 on Neon.
+  2. Backend, frontend and serving code.
+  3. A serving archive whose `pipeline.yml` sets `peer_p25`.
+
+  Older serving code rejects the unknown `low_sales_rule` key, and an older
+  database rejects the status.
+- Stored analyses keep their earlier status until a product is re-analysed or
+  a new import run is made.
 - `positive_feedback_low_sales` and `low_rating_low_sales` stay valid stored
   values for existing analyses. The new rule never emits them.
 - With the rule disabled, scoring output is unchanged: statuses and reasons

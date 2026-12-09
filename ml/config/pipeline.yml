@@ -8,9 +8,9 @@ taxonomy_min_accuracy: 0.85
 positive_rating_threshold: 4.0
 minimum_review_evidence: 10
 high_sale_probability_threshold: 0.50
-# `lower_bound` (current) or `peer_p25` (decision 0014). Keep `lower_bound` until
-# the backend and frontend accept the `below_peer_sales` status.
-low_sales_rule: lower_bound
+# `peer_p25` (decision 0014) or the earlier `lower_bound`. The database must
+# accept `below_peer_sales` (migration 009) before a bundle with `peer_p25` serves.
+low_sales_rule: peer_p25
 low_sales_minimum_peer_median: 5.0
 low_sales_minimum_selling_peer_p25: 5.0
 low_sales_maximum_ratio_to_p25: 0.5

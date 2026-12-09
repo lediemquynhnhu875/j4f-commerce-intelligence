@@ -4,6 +4,7 @@ import { pool } from "../db";
 const LOW_SALES_STATUSES = [
   "positive_feedback_low_sales",
   "low_rating_low_sales",
+  "below_peer_sales",
   "untapped_potential",
   "difficult_to_sell",
   "positive_feedback_below_reference",

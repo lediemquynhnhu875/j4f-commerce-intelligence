@@ -92,6 +92,8 @@ function peerValue(item: Record<string, unknown>) {
   if (item.metric === "peer_quality")
     return `Độ tương đồng trung bình: ${quantity(item.mean_peer_similarity)}`;
   if (item.metric === "quantity_sold") return value(item.reference_sales);
+  if (item.metric === "peer_sales")
+    return `Trung vị nhóm ${value(item.peer_median)} · mức thấp (P25) của ${value(item.selling_peer_count)} sản phẩm đã có bán: ${value(item.selling_peer_sales_p25)}`;
   if (item.metric === "has_video")
     return item.good_peer_share != null
       ? `${quantity(Number(item.good_peer_share) * 100)}% peer bán tốt có video (${quantity(item.good_peer_video_known_count)} mẫu đã biết)`
