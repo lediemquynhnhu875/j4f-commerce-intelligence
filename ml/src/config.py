@@ -19,6 +19,18 @@ class PipelineConfig:
     positive_rating_threshold: float = 4.0
     minimum_review_evidence: int = 10
     high_sale_probability_threshold: float = 0.50
+    # How a product that has sold is judged "low". `lower_bound` is the original
+    # rule (conformal lower bound, then split by review feedback). `peer_p25`
+    # compares against the product's own peers' sales and does not use reviews;
+    # see docs/decisions/0014-peer-p25-low-sales-status.md. It emits a status the
+    # backend does not accept yet, so the default stays `lower_bound`.
+    low_sales_rule: str = "lower_bound"
+    # peer_p25 thresholds. Measured on three manually reviewed rounds; changing
+    # them needs a fresh review round, not tuning against the reviewed ones.
+    low_sales_minimum_peer_median: float = 5.0
+    low_sales_minimum_selling_peer_p25: float = 5.0
+    low_sales_maximum_ratio_to_p25: float = 0.5
+    low_sales_price_band: float = 3.0
     prediction_coverage: float = 0.90
     model_folds: int = 5
     text_max_features: int = 50_000

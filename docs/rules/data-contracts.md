@@ -281,6 +281,42 @@ Approved statuses:
 
 The frontend may display Vietnamese labels, but storage and API values use these stable identifiers.
 
+### Peer-P25 low-sales rule (decision 0014)
+
+Proposed, implemented in ML behind `low_sales_rule: peer_p25` and **disabled
+by default**. Do not enable it until the database constraint, backend and
+frontend accept the values below. See
+[decision 0014](../decisions/0014-peer-p25-low-sales-status.md).
+
+When enabled, the statuses emitted are:
+
+- `below_peer_sales` (new; label `Bán thấp hơn sản phẩm tương tự`)
+- `performing_well`
+- `untapped_potential`
+- `difficult_to_sell`
+- `insufficient_data`
+
+`positive_feedback_low_sales` and `low_rating_low_sales` are not emitted, but
+remain valid stored values. The summary `status_counts` lists the five emitted
+statuses. `scoring_rules_version` is `rule-based-v3-peer-p25`.
+
+New `status_reason` codes:
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `sales_below_selling_peer_reference` | `below_peer_sales` | Sales below half of the selling-peer P25 and below the median of all peers |
+| `sales_not_below_peer_reference` | `performing_well` | Has sold and is not clearly below its peers |
+| `peer_price_segment_mismatch` | `insufficient_data` | Looks low, but price is outside 1/3-3x the peer median price |
+
+Evidence gains one object, only under this rule:
+`{"metric": "peer_sales", "observed", "peer_median", "selling_peer_sales_p25", "selling_peer_count"}`.
+Values are finite numbers or JSON null.
+
+Enriched peer snapshots gain two columns under either rule:
+`selling_peer_count` (peers with sales > 0) and nullable
+`selling_peer_sales_p25` (25th percentile of those peers' sales, linear
+interpolation).
+
 ## Guardrails
 
 - `review_count` and `rating_average` are excluded from the primary actionable reference model; they may be used in a comparison model and status interpretation.

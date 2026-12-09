@@ -23,8 +23,27 @@ PEER_MEDIAN_COLUMNS = (
 )
 
 
+# Columns add_peer_action_features writes. A peer_features.csv missing any of
+# them predates a rule that reads it and must be recomputed, not scored as is.
+PEER_ACTION_COLUMNS = frozenset({
+    "good_peer_sales_threshold",
+    "good_peer_count",
+    "good_peer_video_known_count",
+    "good_peer_video_share",
+    "selling_peer_count",
+    "selling_peer_sales_p25",
+})
+
+
 def add_peer_action_features(products: pd.DataFrame) -> pd.DataFrame:
-    """Describe video presence among positive-selling upper-quartile retrieved peers."""
+    """Describe the retrieved peers' sales and their good sellers' video presence.
+
+    Also adds ``selling_peer_count`` and ``selling_peer_sales_p25``: the
+    25th percentile of sales among peers that sold at least once. The
+    ``peer_p25`` low-sales rule reads them; zeros are left out because more
+    than half of the snapshot has never sold, which would pin any all-peer
+    percentile below the median at zero.
+    """
     result = products.copy()
     ids = result["product_id"].astype(str)
     if ids.duplicated().any():
@@ -53,11 +72,14 @@ def add_peer_action_features(products: pd.DataFrame) -> pd.DataFrame:
         good = selected[valid & (values >= threshold)]
         good_video = video[good]
         known = np.isfinite(good_video)
+        selling = values[valid & (values > 0)]
         records.append({
             "good_peer_sales_threshold": threshold,
             "good_peer_count": len(good),
             "good_peer_video_known_count": int(known.sum()),
             "good_peer_video_share": float(good_video[known].mean()) if known.any() else np.nan,
+            "selling_peer_count": int(selling.size),
+            "selling_peer_sales_p25": float(np.quantile(selling, 0.25)) if selling.size else np.nan,
         })
     action_features = pd.DataFrame(records, index=result.index)
     for column in action_features:
