@@ -253,7 +253,7 @@ class ServingModel:
         result = score_products(with_video, pd.DataFrame([predictions]), self.config).iloc[0]
         compare = {
             name: _number(value) for name, value in result.items()
-            if name.startswith(("peer_median_", "good_peer_"))
+            if name.startswith(("peer_median_", "good_peer_", "selling_peer_"))
             or name in {"peer_count", "mean_peer_similarity", "peer_video_share"}
         }
         return {

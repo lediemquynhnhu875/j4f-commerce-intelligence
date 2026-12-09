@@ -283,12 +283,13 @@ The frontend may display Vietnamese labels, but storage and API values use these
 
 ### Peer-P25 low-sales rule (decision 0014)
 
-Proposed, implemented in ML behind `low_sales_rule: peer_p25` and **disabled
-by default**. Do not enable it until the database constraint, backend and
-frontend accept the values below. See
+Enabled in `ml/config/pipeline.yml` (`low_sales_rule: peer_p25`).
+`PipelineConfig` defaults to `lower_bound` when the key is absent. Migration
+`009_below_peer_sales_status.sql` admits `below_peer_sales` for `ml_v2`; apply
+it before serving a bundle with this rule. See
 [decision 0014](../decisions/0014-peer-p25-low-sales-status.md).
 
-When enabled, the statuses emitted are:
+Under this rule, the statuses emitted are:
 
 - `below_peer_sales` (new; label `Bán thấp hơn sản phẩm tương tự`)
 - `performing_well`
@@ -310,7 +311,9 @@ New `status_reason` codes:
 
 Evidence gains one object, only under this rule:
 `{"metric": "peer_sales", "observed", "peer_median", "selling_peer_sales_p25", "selling_peer_count"}`.
-Values are finite numbers or JSON null.
+Values are finite numbers or JSON null. The `/v1/infer` `comparison` object
+also carries `selling_peer_count` and `selling_peer_sales_p25`, under either
+rule.
 
 Enriched peer snapshots gain two columns under either rule:
 `selling_peer_count` (peers with sales > 0) and nullable

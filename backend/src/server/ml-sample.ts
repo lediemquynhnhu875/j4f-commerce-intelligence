@@ -11,6 +11,7 @@ export const sampleGroups = [
 export const mlStatuses = [
   "positive_feedback_low_sales",
   "low_rating_low_sales",
+  "below_peer_sales",
   "performing_well",
   "untapped_potential",
   "difficult_to_sell",

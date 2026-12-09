@@ -103,6 +103,7 @@ export async function allPages<T>(
 export const mlAnalysisLabels: Record<string, string> = {
   positive_feedback_low_sales: "Phản hồi tốt nhưng bán thấp",
   low_rating_low_sales: "Đánh giá thấp và bán thấp",
+  below_peer_sales: "Bán thấp hơn sản phẩm tương tự",
   performing_well: "Đang tốt",
   untapped_potential: "Tiềm năng chưa khai thác",
   difficult_to_sell: "Khó bán theo dữ liệu",
