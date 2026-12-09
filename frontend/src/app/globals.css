@@ -304,8 +304,8 @@ svg {
   width: 42px;
   height: 42px;
   flex-shrink: 0;
-  color: white;
-  background: var(--gradient-primary);
+  color: #2e234d;
+  background: linear-gradient(115deg, #8bb9ed, #afc8f2 43%, #e9adce);
   border-radius: 12px;
   box-shadow: 0 3px 8px #8b5cf63b;
 }
@@ -3697,8 +3697,25 @@ td > small {
   color: #3e2b54;
   font-size: clamp(19px, 2vw, 25px);
 }
+.live-app-shell.user [data-workspace-page="overview"] .hero-actions .button.subtle {
+  background-color: #f7f0ff;
+  border-color: #d8c2f4;
+  color: #6330ad;
+}
+.live-app-shell.user [data-workspace-page="overview"] .hero-actions .button.subtle:hover:not(:disabled) {
+  background-color: #eee1ff;
+  border-color: #bb99ed;
+}
+.live-overview .overview-next-step .button.primary,
+.live-overview .overview-subbar .button.primary {
+  --gradient-primary: #734eb1;
+  background-image: linear-gradient(115deg, #5367bd, #734eb1 55%, #a33f84);
+}
+.live-overview .overview-next-step .button.primary:hover,
+.live-overview .overview-subbar .button.primary:hover {
+  background-image: linear-gradient(115deg, #455ab0, #6742a4 55%, #923575);
+}
 .overview-next-step .button.primary {
-  --gradient-primary: #715d8a;
   min-height: 44px;
 }
 .overview-next-step .button:focus-visible {

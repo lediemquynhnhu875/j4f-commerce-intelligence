@@ -1,6 +1,29 @@
 # Project State and Handoff
 
-Updated: 2026-12-02 (Asia/Saigon).
+Updated: 2026-12-09 (Asia/Saigon).
+
+## Sellens Logo Gradient - 2026-12-09
+
+Restored the light blue-to-pink brand mark and dark diamond icon using the
+requesting contributor's original screenshot as the color reference. The source
+archive defined the mark as a solid fill. The logo now has its own gradient.
+
+Production build passed. Chromium with isolated API fixtures verified the
+sidebar logo, the four overview buttons, and the reload request at desktop
+and mobile widths.
+
+## Seller Overview Button Colors - 2026-12-09
+
+F005 overview presentation update for the requesting contributor. Scoped a
+brighter primary gradient to the next-step and catalog links and a lighter
+violet treatment to the export and reload controls on the seller overview.
+The shared header exposes its page slug for the scoped styles in
+`frontend/src/app/globals.css`. The changes were prepared from a source archive.
+
+Production build and targeted ESLint passed. Chromium with isolated API
+fixtures verified the four button colors, hover behavior, reload request,
+and scoped styling at desktop and mobile widths. The local store backend
+was outside this check.
 
 ## Product Analysis Loading State - 2026-12-02
 

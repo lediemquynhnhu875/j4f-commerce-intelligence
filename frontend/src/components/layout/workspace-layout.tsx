@@ -62,7 +62,10 @@ export function WorkspaceLayout({
       suggestionCount={suggestionCount}
       onLogout={logout}
     >
-      <section className="page-hero page-header-compact">
+      <section
+        className="page-hero page-header-compact"
+        data-workspace-page={page}
+      >
         <div>
           <h1>{heading ?? title}</h1>
         </div>
