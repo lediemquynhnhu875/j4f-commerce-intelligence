@@ -81,7 +81,26 @@ Live check:
   `pipeline_version` `rule-based-v3-peer-p25`.
 - No live `below_peer_sales` analysis has been observed yet.
 
-Rollback: set `ML_ASSET_GITHUB_FILE=sellens-ml-v3-oof.zip` and
+Peer similarity threshold aligned to 0.11 (2026-12-10):
+- The v3 archive's `pipeline.yml` still had `minimum_mean_peer_similarity:
+  0.10`, although the team raised it to 0.11 on 2026-11-18 (`56f036c`) and the
+  repository config says 0.11. At 0.10, 83.5% of 250 reviewed peer pairs were
+  relevant, below the 85% target; at 0.11, 85.6%. Both figures come from an
+  earlier taxonomy's peers and were not re-measured on v3.
+- New archive `sellens-ml-v3-oof-p25-s011.zip` (SHA-256
+  `3b452c4155b41c139fa2d8515d4513cbefc81ccff53e6b369879e704f1822209`) differs
+  from `sellens-ml-v3-oof-p25.zip` only in that line.
+  - It loaded locally, and the same 3,000 corpus products were re-scored with
+    no errors.
+  - `insufficient_data` rose from 463 to 559 (+3.2 percentage points).
+  - `below_peer_sales` stayed at 33.
+- Như switched Render to it. Neon shows three web analyses from 10:23 UTC
+  onwards with config hash `c96d6960...` (the 0.11 archive) and rule
+  `rule-based-v3-peer-p25`.
+- Previous archive for rollback: `sellens-ml-v3-oof-p25.zip`, SHA-256
+  `9333440605b103d52ba53572130c1415eb0b509bce034f4ce2804897771a8aac`.
+
+Rollback to before peer-P25: set `ML_ASSET_GITHUB_FILE=sellens-ml-v3-oof.zip` and
 `ML_ASSET_SHA256=ebd7196fa651ea6ef005a61e743a2b22a1c0f707549531c58930d15de8f2e793`.
 
 Not verified: Playwright suites; the new label and evidence row in the live UI.
