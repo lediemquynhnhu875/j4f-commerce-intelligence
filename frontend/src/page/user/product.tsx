@@ -257,7 +257,7 @@ function Catalog({
         <div className="quick-pills" role="tablist" aria-label="Bộ lọc nhanh">
           {[
             { label: "Tất cả", statusValue: "", archived: false },
-            { label: "Phản hồi tốt nhưng bán thấp", statusValue: "positive_feedback_low_sales", archived: false },
+            { label: "Bán thấp hơn sản phẩm tương tự", statusValue: "below_peer_sales", archived: false },
             { label: "Tiềm năng chưa khai thác", statusValue: "untapped_potential", archived: false },
             { label: "Đang tốt", statusValue: "performing_well", archived: false },
             { label: "Chưa đủ dữ liệu", statusValue: "insufficient_data", archived: false },

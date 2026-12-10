@@ -41,6 +41,20 @@ class PeerActionFeaturesTest(unittest.TestCase):
         self.assertEqual(result.good_peer_count, 0)
         self.assertTrue(np.isnan(result.good_peer_video_share))
 
+    def test_selling_peer_p25_ignores_peers_that_never_sold(self):
+        # Peers sell 0, 1, 2, 3, 4, 5, 100, 200; the zero is left out, and the
+        # target's own 999 is not a peer.
+        result = add_peer_action_features(self.fixture()).iloc[0]
+        self.assertEqual(result.selling_peer_count, 7)
+        self.assertAlmostEqual(result.selling_peer_sales_p25, 2.5)
+
+    def test_no_selling_peer_has_no_p25(self):
+        frame = self.fixture()
+        frame["quantity_sold"] = 0
+        result = add_peer_action_features(frame).iloc[0]
+        self.assertEqual(result.selling_peer_count, 0)
+        self.assertTrue(np.isnan(result.selling_peer_sales_p25))
+
     def test_incomplete_or_self_referencing_peer_ids_are_rejected(self):
         for ids in [["target"], ["missing"], ["1", "1"]]:
             with self.subTest(ids=ids):

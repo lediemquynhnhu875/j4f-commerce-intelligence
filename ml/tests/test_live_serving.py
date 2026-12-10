@@ -20,7 +20,7 @@ from ml.src.serving.assets import CORPUS_COLUMNS, digest, pack, unpack
 from ml.src.serving.inference import SCHEMA_VERSION
 
 
-def make_fixture(directory: Path, with_out_of_fold: bool = False) -> Path:
+def make_fixture(directory: Path, with_out_of_fold: bool = False, sales_scale: int = 1) -> Path:
     taxonomy_version = yaml.safe_load(
         Path("ml/config/taxonomy_v2.yml").read_text(encoding="utf-8")
     )["taxonomy_version"]
@@ -28,7 +28,7 @@ def make_fixture(directory: Path, with_out_of_fold: bool = False) -> Path:
         "product_id": str(position + 1000), "seller_id": str(position),
         "product_name": "Giày lười nam da mềm", "description": "Giày lười nam đế êm dễ mang",
         "product_type": "giày lười nam", "taxonomy_version": taxonomy_version,
-        "valid_for_model": True, "quantity_sold": position % 10,
+        "valid_for_model": True, "quantity_sold": (position % 10) * sales_scale,
         "price": 220000 + position * 1000, "discount_rate": 0.2, "image_count": 6,
         "rating_average": 4.4, "review_count": 30, "description_length": 27, "has_video": True,
     } for position in range(60)]
@@ -117,6 +117,39 @@ class CorpusRescoreTest(unittest.TestCase):
         with self.assertRaises(self.errors[1]) as raised:
             self.model.infer(self.product)
         self.assertIn("price", raised.exception.fields)
+
+
+class PeerP25ServingTest(unittest.TestCase):
+    """The served path flags below_peer_sales under the configured peer_p25 rule (decision 0014)."""
+
+    def setUp(self):
+        from ml.src.serving.inference import ServingModel
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        # Peers sell 0-90, so the selling-peer P25 clears the 5-unit floor.
+        self.model = ServingModel(make_fixture(Path(directory.name), with_out_of_fold=True, sales_scale=10))
+        self.product = {
+            "name": "Giày lười nam da mềm", "description": "Giày lười nam đế êm dễ mang",
+            "category": "Giày nam khác", "source_product_id": "SP-1000", "price": 220000.0,
+            "original_price": 275000.0, "quantity_sold": 2, "rating_average": 4.4, "review_count": 30,
+            "number_of_images": 6, "has_video": True,
+        }
+
+    def test_low_seller_is_flagged_with_peer_sales_evidence(self):
+        self.assertEqual(self.model.config.low_sales_rule, "peer_p25")
+        result = self.model.infer(self.product)
+        p25 = result["comparison"]["selling_peer_sales_p25"]
+        self.assertGreaterEqual(p25, 5)
+        self.assertLess(2, 0.5 * p25)
+        self.assertEqual(result["status"], "below_peer_sales")
+        self.assertEqual(result["status_reason"], "sales_below_selling_peer_reference")
+        self.assertEqual(result["pipeline_version"], "rule-based-v3-peer-p25")
+        self.assertIn("peer_sales", [item["metric"] for item in result["evidence"]])
+
+    def test_seller_near_peers_is_not_flagged(self):
+        self.product["quantity_sold"] = 60
+        self.assertEqual(self.model.infer(self.product)["status"], "performing_well")
 
 
 try:

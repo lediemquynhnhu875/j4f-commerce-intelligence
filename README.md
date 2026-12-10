@@ -4,23 +4,23 @@
 
 <br><br>
 
-<a href="https://j4f-commerce-intelligence.vercel.app/"><img src="https://img.shields.io/badge/LIVE_DEMO-SELLENS_WEB_APP-4f46e5?style=for-the-badge&logo=vercel&logoColor=white&labelColor=1e1b4b" alt="Sellens Web App trên Vercel"></a>
+<a href="https://j4f-commerce-intelligence.vercel.app/"><img src="https://img.shields.io/badge/LIVE_DEMO-SELLENS_WEB_APP-734eb1?style=for-the-badge&logo=vercel&logoColor=white&labelColor=2e234d" alt="Sellens Web App trên Vercel"></a>
 
 <p>🌐 <b>Ứng dụng trực tuyến:</b> <a href="https://j4f-commerce-intelligence.vercel.app/">https://j4f-commerce-intelligence.vercel.app/</a></p>
 
 <br>
 
-<img src="https://img.shields.io/badge/NEXT.JS-16-1e1b4b?style=for-the-badge&logo=nextdotjs&logoColor=white&labelColor=555" alt="Next.js 16">
-<img src="https://img.shields.io/badge/FRONTEND-REACT_19-d946ef?style=for-the-badge&logo=react&logoColor=white&labelColor=555" alt="React 19">
-<img src="https://img.shields.io/badge/BACKEND-TYPESCRIPT-8b5cf6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=555" alt="TypeScript backend">
-<img src="https://img.shields.io/badge/POSTGRESQL-NEON-3b82f6?style=for-the-badge&logo=postgresql&logoColor=white&labelColor=555" alt="PostgreSQL on Neon">
+<img src="https://img.shields.io/badge/NEXT.JS-16-2e234d?style=for-the-badge&logo=nextdotjs&logoColor=white&labelColor=2e234d" alt="Next.js 16">
+<img src="https://img.shields.io/badge/FRONTEND-REACT_19-a33f84?style=for-the-badge&logo=react&logoColor=white&labelColor=2e234d" alt="React 19">
+<img src="https://img.shields.io/badge/BACKEND-TYPESCRIPT-734eb1?style=for-the-badge&logo=typescript&logoColor=white&labelColor=2e234d" alt="TypeScript backend">
+<img src="https://img.shields.io/badge/POSTGRESQL-NEON-5367bd?style=for-the-badge&logo=postgresql&logoColor=white&labelColor=2e234d" alt="PostgreSQL on Neon">
 
-<img src="https://img.shields.io/badge/PYTHON-3.11+-1e1b4b?style=for-the-badge&logo=python&logoColor=white&labelColor=555" alt="Python 3.11+">
-<img src="https://img.shields.io/badge/FASTAPI-MODEL_SERVING-f43f5e?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=555" alt="FastAPI model serving">
-<img src="https://img.shields.io/badge/SCIKIT--LEARN-GRADIENT_BOOSTING-d97706?style=for-the-badge&logo=scikitlearn&logoColor=white&labelColor=555" alt="scikit-learn">
+<img src="https://img.shields.io/badge/PYTHON-3.11+-2e234d?style=for-the-badge&logo=python&logoColor=white&labelColor=2e234d" alt="Python 3.11+">
+<img src="https://img.shields.io/badge/FASTAPI-MODEL_SERVING-a33f84?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=2e234d" alt="FastAPI model serving">
+<img src="https://img.shields.io/badge/SCIKIT--LEARN-GRADIENT_BOOSTING-604681?style=for-the-badge&logo=scikitlearn&logoColor=white&labelColor=2e234d" alt="scikit-learn">
 
-<img src="https://img.shields.io/badge/INTERVAL-MONDRIAN_CONFORMAL-4f46e5?style=for-the-badge&labelColor=1e1b4b" alt="Mondrian conformal lower bound">
-<img src="https://img.shields.io/badge/DATASET-TIKI_FASHION_SNAPSHOT-059669?style=for-the-badge&labelColor=1e1b4b" alt="Tiki fashion snapshot">
+<img src="https://img.shields.io/badge/INTERVAL-MONDRIAN_CONFORMAL-734eb1?style=for-the-badge&labelColor=2e234d" alt="Mondrian conformal lower bound">
+<img src="https://img.shields.io/badge/DATASET-TIKI_FASHION_SNAPSHOT-5367bd?style=for-the-badge&labelColor=2e234d" alt="Tiki fashion snapshot">
 
 </div>
 

@@ -24,6 +24,7 @@ export const metricLabels: Record<string, string> = {
   sale_probability: "Xác suất có số bán",
   reference_sales: "Mức tham chiếu",
   peer_quality: "Chất lượng nhóm đối chiếu",
+  peer_sales: "Số bán so với nhóm tương tự",
 };
 
 export const insufficientReasonLabels: Record<string, string> = {
@@ -34,6 +35,7 @@ export const insufficientReasonLabels: Record<string, string> = {
   insufficient_feedback_for_low_sales_interpretation:
     "Chưa đủ phản hồi để diễn giải",
   invalid_essential_data: "Thiếu dữ liệu cơ bản của tin đăng",
+  peer_price_segment_mismatch: "Giá chênh quá xa nhóm đối chiếu",
 };
 
 export type InsufficientExplanation = {
@@ -137,6 +139,22 @@ export function explainInsufficient(
           "Thu thập thêm đánh giá thật từ người mua, đồng thời kiểm tra khả năng hiển thị và tình trạng tồn kho. " +
           "Khi đã có phản hồi, chạy lại phân tích để biết nên sửa sản phẩm hay sửa cách bán.",
       };
+    case "peer_price_segment_mismatch": {
+      const price = num(input.price);
+      const peerPrice = num(comparison.peer_median_price);
+      return {
+        reason,
+        label,
+        owner: "seller",
+        detail:
+          `Lượng bán ghi nhận (${quantity(sold)}) thấp hơn nhóm sản phẩm tương tự, nhưng giá bán ` +
+          `(${quantity(price)}) chênh hơn 3 lần so với giá giữa của nhóm (${quantity(peerPrice)}). ` +
+          `Hai bên thuộc phân khúc giá khác nhau, nên so số bán với nhóm này chưa công bằng.`,
+        unblock:
+          "Kiểm tra giá có nhập đúng không (ví dụ giá theo bộ hay theo chiếc). Nếu giá đúng, " +
+          "hãy tự đối chiếu với vài sản phẩm cùng phân khúc giá thay vì dựa vào kết luận tự động.",
+      };
+    }
     case "invalid_essential_data":
       return {
         reason,

@@ -2,6 +2,7 @@
 export const analysisStatusColors: Record<string, string> = {
   positive_feedback_low_sales: "#946200",
   low_rating_low_sales: "#c62828",
+  below_peer_sales: "#b45309",
   performing_well: "#15803d",
   untapped_potential: "#7c3aed",
   difficult_to_sell: "#2563eb",

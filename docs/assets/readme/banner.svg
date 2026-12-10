@@ -1,67 +1,73 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" role="img" aria-labelledby="t d">
   <title id="t">Sellens - J4F Commerce Intelligence</title>
   <desc id="d">Hệ thống hỗ trợ quyết định cho nhà bán thương mại điện tử: phân tích hiệu quả sản phẩm và gợi ý cải thiện dựa trên bằng chứng.</desc>
+  <!-- Colours follow the web app palette in frontend/src/app/globals.css:
+       page background, logo gradient (.brand-mark) and primary button gradient. -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1e1b4b"/>
-      <stop offset="0.55" stop-color="#2a2370"/>
-      <stop offset="1" stop-color="#1e2a5e"/>
+      <stop offset="0" stop-color="#faf9fc"/>
+      <stop offset="0.55" stop-color="#f7f5fb"/>
+      <stop offset="1" stop-color="#f1edf7"/>
     </linearGradient>
-    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#f43f5e"/>
-      <stop offset="0.35" stop-color="#d946ef"/>
-      <stop offset="0.7" stop-color="#8b5cf6"/>
-      <stop offset="1" stop-color="#3b82f6"/>
+    <linearGradient id="primary" x1="0" y1="0" x2="1" y2="0.35">
+      <stop offset="0" stop-color="#5367bd"/>
+      <stop offset="0.55" stop-color="#734eb1"/>
+      <stop offset="1" stop-color="#a33f84"/>
+    </linearGradient>
+    <linearGradient id="logo" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8bb9ed"/>
+      <stop offset="0.43" stop-color="#afc8f2"/>
+      <stop offset="1" stop-color="#e9adce"/>
     </linearGradient>
     <radialGradient id="glowPink" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#f43f5e" stop-opacity="0.45"/>
-      <stop offset="1" stop-color="#f43f5e" stop-opacity="0"/>
+      <stop offset="0" stop-color="#f6cfe2" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#fbeaf3" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="glowBlue" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#3b82f6" stop-opacity="0.40"/>
-      <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
+      <stop offset="0" stop-color="#cfe3f8" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#edf6fd" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="glowViolet" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#d946ef" stop-opacity="0.30"/>
-      <stop offset="1" stop-color="#d946ef" stop-opacity="0"/>
+      <stop offset="0" stop-color="#e4d6f7" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#f3e8ff" stop-opacity="0"/>
     </radialGradient>
     <clipPath id="card"><rect x="8" y="8" width="1264" height="424" rx="28"/></clipPath>
   </defs>
 
   <g clip-path="url(#card)">
     <rect x="8" y="8" width="1264" height="424" fill="url(#bg)"/>
-    <circle cx="210" cy="90" r="260" fill="url(#glowPink)"/>
-    <circle cx="1120" cy="380" r="300" fill="url(#glowBlue)"/>
-    <circle cx="980" cy="40" r="200" fill="url(#glowViolet)"/>
-    <circle cx="1090" cy="150" r="170" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1.5"/>
-    <circle cx="1090" cy="150" r="230" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1.5"/>
-    <circle cx="150" cy="400" r="150" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1.5"/>
-    <rect x="8" y="8" width="1264" height="5" fill="url(#brand)"/>
+    <circle cx="1180" cy="430" r="320" fill="url(#glowPink)"/>
+    <circle cx="1120" cy="20" r="260" fill="url(#glowBlue)"/>
+    <circle cx="160" cy="60" r="240" fill="url(#glowViolet)"/>
+    <circle cx="1090" cy="150" r="170" fill="none" stroke="#734eb1" stroke-opacity="0.08" stroke-width="1.5"/>
+    <circle cx="1090" cy="150" r="230" fill="none" stroke="#734eb1" stroke-opacity="0.06" stroke-width="1.5"/>
+    <circle cx="150" cy="400" r="150" fill="none" stroke="#734eb1" stroke-opacity="0.07" stroke-width="1.5"/>
+    <rect x="8" y="8" width="1264" height="6" fill="url(#logo)"/>
   </g>
-  <rect x="8.75" y="8.75" width="1262.5" height="422.5" rx="27.25" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5"/>
+  <rect x="8.75" y="8.75" width="1262.5" height="422.5" rx="27.25" fill="none" stroke="#ede6f6" stroke-width="1.5"/>
 
   <g font-family="'Plus Jakarta Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" text-anchor="middle">
-    <rect x="455" y="58" width="370" height="40" rx="20" fill="url(#brand)"/>
+    <rect x="455" y="58" width="370" height="40" rx="20" fill="url(#primary)"/>
     <text x="640" y="84" font-size="15" font-weight="800" letter-spacing="2.4" fill="#ffffff">AISC 2026 · ĐỘI J4F · SELLENS</text>
 
-    <text x="640" y="178" font-size="68" font-weight="800" fill="#ffffff" letter-spacing="-1">J4F Commerce Intelligence</text>
-    <text x="640" y="226" font-size="23" font-weight="500" fill="#ddd6fe">Hỗ trợ nhà bán đọc hiệu quả sản phẩm &amp; ưu tiên việc cải thiện — dựa trên bằng chứng</text>
+    <text x="640" y="178" font-size="68" font-weight="800" fill="#2e234d" letter-spacing="-1">J4F Commerce Intelligence</text>
+    <text x="640" y="226" font-size="23" font-weight="500" fill="#604681">Hỗ trợ nhà bán đọc hiệu quả sản phẩm &amp; ưu tiên việc cải thiện — dựa trên bằng chứng</text>
 
-    <g font-size="17" font-weight="700" fill="#ffffff" text-anchor="start">
-      <rect x="134" y="282" width="238" height="48" rx="24" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.22"/>
-      <circle cx="163" cy="306" r="7" fill="#f43f5e"/>
+    <g font-size="17" font-weight="700" fill="#2e234d" text-anchor="start">
+      <rect x="134" y="282" width="238" height="48" rx="24" fill="#ffffff" stroke="#d8c2f4"/>
+      <circle cx="163" cy="306" r="7" fill="#8bb9ed"/>
       <text x="182" y="312">Taxonomy sản phẩm</text>
-      <rect x="388" y="282" width="208" height="48" rx="24" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.22"/>
-      <circle cx="417" cy="306" r="7" fill="#d946ef"/>
+      <rect x="388" y="282" width="208" height="48" rx="24" fill="#ffffff" stroke="#d8c2f4"/>
+      <circle cx="417" cy="306" r="7" fill="#e9adce"/>
       <text x="436" y="312">Nhóm đối chiếu</text>
-      <rect x="612" y="282" width="246" height="48" rx="24" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.22"/>
-      <circle cx="641" cy="306" r="7" fill="#8b5cf6"/>
+      <rect x="612" y="282" width="246" height="48" rx="24" fill="#ffffff" stroke="#d8c2f4"/>
+      <circle cx="641" cy="306" r="7" fill="#734eb1"/>
       <text x="660" y="312">Mức bán tham chiếu</text>
-      <rect x="874" y="282" width="272" height="48" rx="24" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.22"/>
-      <circle cx="903" cy="306" r="7" fill="#3b82f6"/>
+      <rect x="874" y="282" width="272" height="48" rx="24" fill="#ffffff" stroke="#d8c2f4"/>
+      <circle cx="903" cy="306" r="7" fill="#a33f84"/>
       <text x="922" y="312">Đề xuất có bằng chứng</text>
     </g>
 
-    <text x="640" y="384" font-size="15" font-weight="600" fill="#a5b4fc" letter-spacing="1.2">TIKI FASHION · 41.576 SẢN PHẨM · 3.807 NHÀ BÁN · GIẢ THUYẾT HỖ TRỢ QUYẾT ĐỊNH, KHÔNG PHẢI DỰ BÁO</text>
+    <text x="640" y="384" font-size="15" font-weight="600" fill="#8c819c" letter-spacing="1.2">TIKI FASHION · 41.576 SẢN PHẨM · 3.807 NHÀ BÁN · GIẢ THUYẾT HỖ TRỢ QUYẾT ĐỊNH, KHÔNG PHẢI DỰ BÁO</text>
   </g>
 </svg>
