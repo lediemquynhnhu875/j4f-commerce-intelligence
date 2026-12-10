@@ -17,8 +17,10 @@ Requested by Như, Claude Code-assisted, branch
   Layout and wording are unchanged.
 - The README header badges use the same colours.
 - Verification: rendered the SVG in headless Chrome and checked the diff. Not
-  checked on GitHub itself, or in its dark mode.
+  checked on GitHub itself, or in its dark mode. Merged as PR #34; the raw
+  files on `main` carry the new colours.
 
+## Peer-P25 Low-sales Status Live on the Web - 2026-12-10
 
 Same branch and owner as the ML part below. At Như's instruction, Claude Code
 also did the database/backend part (Mai's area) and the frontend part (Huy's
@@ -60,17 +62,29 @@ Neon migration (2026-12-10, with Như's approval):
 - The checksum drift is still open for Mai. Until it is reconciled,
   `npm run migrate` fails.
 
-Not verified:
-- No serving archive was packed: `clean_products.csv` and the live archive are
-  not on this machine.
-- Playwright suites were not run.
+Deployment, all on 2026-12-10:
+1. Migration 009 applied on Neon.
+2. Code merged as PR #33 (`88b2f99`); Huy redeployed Vercel and Render.
+3. Serving archive `sellens-ml-v3-oof-p25.zip` was built from
+   `sellens-ml-v3-oof.zip` by appending `low_sales_rule: peer_p25` to its
+   `pipeline.yml`; nothing else changed. Model `j4f-20261124T183412Z`.
+   - SHA-256 `9333440605b103d52ba53572130c1415eb0b509bce034f4ce2804897771a8aac`.
+   - It is kept outside Git in the contributor's local `ml/artifacts`.
+   - Before release, it loaded locally under its pinned package versions.
+     Scoring 3,000 corpus products flagged 33 (1.1%) as `below_peer_sales`,
+     with no errors. Listing-change checks were bypassed in that harness only.
+4. Như set the `ML_ASSET_*` variables on Render to this archive.
 
-Deployment order:
-1. Migration 009 on Neon (done).
-2. Merge and deploy backend, frontend and serving code. Older serving code
-   rejects the unknown `low_sales_rule` key.
-3. Publish a serving archive whose `pipeline.yml` has `low_sales_rule: peer_p25`
-   and update `ML_ASSET_*` on Render.
+Live check:
+- `/health/ready` reports `ready` with the same model version.
+- Neon holds a web analysis saved at 2026-12-10 08:37 UTC with
+  `pipeline_version` `rule-based-v3-peer-p25`.
+- No live `below_peer_sales` analysis has been observed yet.
+
+Rollback: set `ML_ASSET_GITHUB_FILE=sellens-ml-v3-oof.zip` and
+`ML_ASSET_SHA256=ebd7196fa651ea6ef005a61e743a2b22a1c0f707549531c58930d15de8f2e793`.
+
+Not verified: Playwright suites; the new label and evidence row in the live UI.
 
 Stored analyses keep their old status until a product is re-analysed or a new
 import run (new run key) is made.
@@ -887,8 +901,9 @@ Historical planning evidence: [planning audit](verification/planning-audit.md).
 Current ML request: Như, Claude Code-assisted, branch
 `feature/ml-low-sales-peer-p25`. Scope: peer-P25 low-sales rule (decision
 0014), enabled in config with database, backend and frontend support done on
-the same branch at Như's instruction. Status: done locally and verified; awaiting
-commit, PR review by Mai and Huy, Neon migration and deployment.
+the same branch at Như's instruction. Status: merged (PR #33) and live on the
+web since 2026-12-10. Open: reconciling the migration checksum drift (Mai);
+re-scoring stored analyses, if wanted, needs a new import run.
 
 Previous suggestion-card request: requesting contributor, Codex-assisted,
 continuing the connected F006/T011 presentation amendment on `first_demo`.
