@@ -1,5 +1,6 @@
 "use client";
 
+import { actionTitle } from "@/lib/guidance";
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
 import { analysisColor } from "@/lib/status-colors";
@@ -371,10 +372,12 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
                   </span>
                   <StatusBadge kind="action" status={action.status} />
                 </div>
-                <h3>{action.title}</h3>
+                <h3>{actionTitle(action)}</h3>
                 <p>{action.product_name}</p>
-                {typeof action.evidence === "string" && (
-                  <p className="overview-work-evidence">{action.evidence}</p>
+                {(action.guidance || typeof action.evidence === "string") && (
+                  <p className="overview-work-evidence">
+                    {action.guidance?.why ?? String(action.evidence)}
+                  </p>
                 )}
                 <span className="text-link">
                   Xem bằng chứng <Icon name="arrow" size={15} />

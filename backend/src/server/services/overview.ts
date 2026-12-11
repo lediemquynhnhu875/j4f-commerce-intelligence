@@ -1,5 +1,6 @@
 import type { Account } from "../auth";
 import { pool } from "../db";
+import { guidanceContextSql, withGuidance } from "./guidance";
 import { workspaceStatsFields } from "./stores";
 
 export async function storeOverview(actor: Account) {
@@ -13,7 +14,7 @@ export async function storeOverview(actor: Account) {
       FROM scope s JOIN store_current_analysis c ON c.store_id=s.store_id
       WHERE c.open_count>0 ORDER BY score DESC,c.analysis_id LIMIT 8
     ), suggestions AS (
-      SELECT w.id,w.type,w.status,w.title,w.analysis_id,c.product_id,
+      SELECT w.id,w.type,w.status,w.title,w.origin,w.rule_id,w.analysis_id,c.product_id,
         w.original_suggestion_json->'evidence' AS evidence
       FROM scope s JOIN store_current_analysis c ON c.store_id=s.store_id
       JOIN improvement_actions w ON w.analysis_id=c.analysis_id
@@ -53,11 +54,12 @@ export async function storeOverview(actor: Account) {
       coalesce((
         SELECT jsonb_agg(jsonb_build_object(
           'id',w.id::text,'type',w.type,'status',w.status,'title',w.title,
-          'analysis_id',w.analysis_id::text,'product_id',p.id::text,'product_name',p.name,'evidence',w.evidence
+          'analysis_id',w.analysis_id::text,'product_id',p.id::text,'product_name',p.name,'evidence',w.evidence,
+          'origin',w.origin,'rule_id',w.rule_id,'guidance_context',${guidanceContextSql}
         ) ORDER BY w.id)
-        FROM suggestions w JOIN products p ON p.id=w.product_id
+        FROM suggestions w JOIN product_analyses a ON a.id=w.analysis_id JOIN products p ON p.id=w.product_id
       ),'[]') AS suggestions`,
     [actor.id],
   );
-  return overview;
+  return { ...overview, suggestions: overview.suggestions.map(withGuidance) };
 }

@@ -4,6 +4,7 @@ import { type Account } from "../auth";
 import { insert } from "./catalog";
 
 import { productScope } from "./stores";
+import { analysisContext, byPriority, guidanceFor } from "./guidance";
 
 const relation = `SELECT a.*, jsonb_build_object('id',p.id::text,'name',p.name,'category_id',p.category_id::text) AS product,
  CASE WHEN u.id IS NULL THEN NULL ELSE jsonb_build_object('id',u.id::text,'full_name',u.full_name) END AS analyst
@@ -97,7 +98,13 @@ export async function productAnalysis(actor: Account, productId: string, analysi
     "SELECT * FROM improvement_actions WHERE analysis_id=$1 ORDER BY id",
     [analysisId],
   );
-  return { analysis: rows[0], actions: actions.rows };
+  const context = analysisContext(rows[0]);
+  return {
+    analysis: rows[0],
+    actions: actions.rows
+      .map((action) => ({ ...action, guidance: guidanceFor(action, context) }))
+      .sort(byPriority),
+  };
 }
 
 export async function analysisWorkspace(

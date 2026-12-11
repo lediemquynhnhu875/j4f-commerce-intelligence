@@ -231,6 +231,7 @@ registration or arbitrary-SQL endpoint exists; account DTOs never include hashes
 | `/accounts`, `/accounts/:id` | POST / PATCH, DELETE | Admin provision/update/suspend; protects last admin; DELETE suspends |
 | `/admin/accounts`, `/admin/accounts/:id` | Same as accounts | Admin-management aliases |
 | `/workspace/notifications` | GET | Store owner; returns real declined-sales comparisons, updated-but-unanalyzed products, and recent live analyses |
+| `/workspace/assistant` | POST | Store owner; rule-based answers about the owner's products and analyses, refuses other subjects |
 | `/admin/notifications` | GET | Admin only; aggregate system batches, suspended-account count, and ML configuration readiness |
 
 Analyses/history cannot be edited/deleted (405), also enforced by SQL triggers.

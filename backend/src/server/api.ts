@@ -46,6 +46,7 @@ import { previewImport, commitImport } from "./services/imports";
 import { runProductAnalysis } from "./services/live-analysis";
 import { systemSummary } from "./services/admin-summary";
 import { storeOverview } from "./services/overview";
+import { ask, askSchema } from "./services/assistant";
 import {
   adminNotifications as loadAdminNotifications,
   workspaceNotifications as loadWorkspaceNotifications,
@@ -98,6 +99,9 @@ export const routes: Record<string, Route> = {
   "GET /api/v1/stores/me/summary": userRoute(legacyStoreOverview),
   "GET /api/v1/workspace/summary": userRoute(workspaceSummary),
   "GET /api/v1/workspace/overview": userRoute(async ({ actor }) => ({ body: { data: await storeOverview(actor!) } })),
+  "POST /api/v1/workspace/assistant": userRoute(async ({ request, actor }) => ({
+    body: { data: await ask(actor!, parse(askSchema, await body(request))) },
+  })),
   "GET /api/v1/workspace/notifications": userRoute(async ({ actor }) => ({
     body: { data: await loadWorkspaceNotifications(actor!) },
   })),
