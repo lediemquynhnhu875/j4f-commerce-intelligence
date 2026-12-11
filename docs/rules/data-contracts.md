@@ -529,6 +529,36 @@ current date by default. Explicit analysis IDs select results within that range.
   the add-work dialog. Optional search matches product name or analysis ID.
   The default action and analysis endpoints retain their existing contracts.
 
+## Readable suggestions (`guidance`)
+
+- Saved suggestions stay immutable. Action rows in `GET /analysis-workspace`,
+  `GET /products/:id/analyses/:analysisId`, `GET /actions?view=cards` and the
+  `suggestions` of `GET /workspace/overview` also carry a derived `guidance`
+  object or null. It is built on read (`backend/src/server/services/guidance.ts`)
+  from the figures saved with that analysis, and is never stored.
+- Fields: `headline`, `why`, `priority` (`now`, `next`, `later`, `reference`),
+  `priority_label`, `priority_reason`, `effort`, `steps[]`, `template` (or null),
+  `done_when`, `note`. `effort` is an editorial estimate, not a measurement.
+- Null for manual work, unknown rules, or missing figures; the UI then shows
+  the stored text. A title the seller edited is shown instead of `headline`.
+- Price advice is `reference` only when the product is `performing_well` and its
+  sales are at least the peer median. A trial price is never above the current
+  price and always depends on the seller still making a profit.
+- The two analysis endpoints order actions by `priority`, keeping the stored
+  evidence order within a level. Card paging order is unchanged.
+
+## Store assistant
+
+- `POST /api/v1/workspace/assistant` with `{question, product_id?}` (question at
+  most 300 characters). Store owner only; Admin receives `403
+  STORE_DATA_PRIVATE`. `product_id` only resolves phrases such as "sản phẩm này"
+  and is ignored unless it belongs to the owner's active store.
+- Returns `{kind, text, bullets, links, choices, suggestions, product}`, where
+  `kind` is `answer`, `clarify` or `out_of_scope`.
+- Rule-based, with no language model or outside service. Answers are fixed
+  explanations or saved figures; unrecognised questions are refused. Questions
+  are not stored.
+
 ## Workspace and Admin notifications
 
 - `GET /api/v1/workspace/notifications` is owner-scoped (`reviewer` only; Admin

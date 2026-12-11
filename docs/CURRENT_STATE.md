@@ -1,6 +1,39 @@
 # Project State and Handoff
 
-Updated: 2026-12-10 (Asia/Saigon).
+Updated: 2026-12-11 (Asia/Saigon).
+
+## Readable Suggestions and Store Assistant - 2026-12-11
+
+Requested by Như after feedback that suggestions were too generic, Claude
+Code-assisted, branch `feature/frontend-recommendations-chatbot` from `main` at
+`da427fc`. Not committed, reviewed or deployed yet. Touches Mai's backend and
+Huy's frontend areas; both should review the PR.
+
+Changes:
+- Suggestions now show a plain headline, the reason with the product's own
+  figures, concrete steps by product type, effort, a finish condition and a
+  priority. Derived on read in `backend/src/server/services/guidance.ts`, so it
+  covers stored analyses with no migration, bundle change or re-scoring.
+- Products that sell at least as much as their peers are no longer told to
+  review their price as a priority.
+- "Hỏi Sellens" chat for store owners: `POST /workspace/assistant`
+  (`services/assistant.ts`) and `frontend/src/components/chat-widget.tsx`.
+  Rule-based; it refuses questions outside the store and the analysis.
+- See the [data contract](rules/data-contracts.md#readable-suggestions-guidance).
+
+Verification:
+- `npm test` in `backend`: 40 pass, 17 of them new.
+- Guidance generated for 6,000 stored suggestions read from Neon: no missing or
+  malformed text.
+- Local browser run on a seeded seller account: overview, suggestion and
+  analysis pages and the chat, plus a 390 px viewport; no console errors.
+- Playwright `tests/release`: 24 pass, 8 fail. The same 8 fail on `main` at
+  `da427fc`.
+
+Not verified: connected Playwright suites; the deployed site; wording with real
+sellers. The assistant matches keywords, so unusual phrasing may be refused.
+
+Deployment: backend first, then frontend. No environment variable is needed.
 
 ## README Banner Colours Match the Web App - 2026-12-10
 
@@ -917,7 +950,12 @@ Historical planning evidence: [planning audit](verification/planning-audit.md).
 
 ## Active Tasks
 
-Current ML request: Như, Claude Code-assisted, branch
+Current request: Như, Claude Code-assisted, branch
+`feature/frontend-recommendations-chatbot`. Scope: readable suggestions and a
+store assistant. Status: implemented locally, awaiting commit, review and
+deployment.
+
+Previous ML request: Như, Claude Code-assisted, branch
 `feature/ml-low-sales-peer-p25`. Scope: peer-P25 low-sales rule (decision
 0014), enabled in config with database, backend and frontend support done on
 the same branch at Như's instruction. Status: merged (PR #33) and live on the

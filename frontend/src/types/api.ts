@@ -72,7 +72,30 @@ export type Analysis = {
   product: { id: string; name: string };
   analyst: { id: string; full_name: string } | null;
 };
+export type Guidance = {
+  headline: string;
+  why: string;
+  priority: "now" | "next" | "later" | "reference";
+  priority_label: string;
+  priority_reason: string;
+  effort: string;
+  steps: string[];
+  template: string | null;
+  done_when: string;
+  note: string;
+};
+export type AssistantReply = {
+  kind: "answer" | "clarify" | "out_of_scope";
+  text: string;
+  bullets: string[];
+  links: { label: string; href: string }[];
+  choices: { product_id: string; label: string }[];
+  suggestions: string[];
+  product: { id: string; name: string } | null;
+};
 export type Action = {
+  /** Readable task derived on read; absent for manual work. */
+  guidance?: Guidance | null;
   origin?: string;
   rule_id?: string | null;
   id: string;
@@ -185,7 +208,7 @@ export type StoreOverview = {
   })[];
   suggestions: (Pick<
     Action,
-    "id" | "type" | "status" | "title" | "analysis_id"
+    "id" | "type" | "status" | "title" | "analysis_id" | "guidance"
   > & {
     product_id: string;
     product_name: string;
