@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
 import { ProductIdentity } from "@/components/products/product-identity";
+import { actionTitle, priorityTones } from "@/lib/guidance";
+import { SuggestionGuide } from "@/components/analysis/suggestion-guide";
 import { actionColor } from "@/lib/status-colors";
 import { actionTypeLabels } from "@/lib/analysis-presentation";
 import { api, allPages, actionLabels } from "@/lib/api-client";
@@ -266,8 +268,13 @@ function SuggestionList({
           <Badge tone={action.origin === "ml_rule" ? "amber" : "blue"}>
             {actionTypeLabels[action.type] ?? action.type}
           </Badge>
+          {action.guidance && (
+            <Badge tone={priorityTones[action.guidance.priority]}>
+              {action.guidance.priority_label}
+            </Badge>
+          )}
         </div>
-        <h3>{action.title}</h3>
+        <h3>{actionTitle(action)}</h3>
         <div className="suggestion-product">
           <ProductIdentity
             name={action.product.name}
@@ -275,6 +282,7 @@ function SuggestionList({
             image={action.product.thumbnail_url}
           />
         </div>
+        {action.guidance && <SuggestionGuide guidance={action.guidance} compact />}
         <details className="audit-details">
           <summary>Xem bằng chứng</summary>
           {action.description && <p>{action.description}</p>}

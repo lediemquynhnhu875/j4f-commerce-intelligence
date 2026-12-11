@@ -6,8 +6,8 @@ Owner Như (data science/ML), Claude Code-assisted. Affected owners: Mai
 Status: enabled in `ml/config/pipeline.yml` (`low_sales_rule: peer_p25`) on
 2026-12-10, together with database, backend and frontend support. At the
 requesting contributor's instruction, the database, backend and frontend parts
-were done in the same branch instead of by Mai and Huy, who still review them.
-Not yet deployed.
+were done in the same branch instead of by Mai and Huy. Merged as PR #33 and
+live on the web since 2026-12-10.
 
 ## Context
 

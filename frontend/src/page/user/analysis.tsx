@@ -17,6 +17,8 @@ import {
   useAnalysisDateRange,
   analysisTime,
 } from "@/components/analysis/analysis-timeline";
+import { SuggestionGuide } from "@/components/analysis/suggestion-guide";
+import { actionTitle, priorityTones } from "@/lib/guidance";
 import { ProductIdentity } from "@/components/products/product-identity";
 import { RunAnalysisButton } from "@/components/analysis/run-analysis-button";
 import {
@@ -474,10 +476,10 @@ function AnalysisEvidence({
       ) : (
         <>
           <Panel
-            title="Nguyên nhân chính & Cách khắc phục"
-            subtitle="Mỗi đề xuất đều đi kèm bằng chứng cụ thể từ dữ liệu đối chiếu"
+            title="Việc nên làm với sản phẩm này"
+            subtitle="Xếp theo thứ tự ưu tiên, kèm số liệu so với hàng tương tự"
           >
-            <div className="root-cause-grid">
+            <div className={`root-cause-grid${suggestions.some((row) => row.guidance) ? " guided" : ""}`}>
               {suggestions.map((row, index) => {
                 const matchedItem = items.find((item) =>
                   metricActionTypes[String(item.metric)]?.includes(row.type),
@@ -485,8 +487,10 @@ function AnalysisEvidence({
                 const rawPriority = String(
                   row.original_suggestion_json.priority ?? "",
                 ).toLowerCase();
-                const severity =
-                  rawPriority === "high" || rawPriority === "1"
+                const guidance = row.guidance;
+                const severity = guidance
+                  ? ({ now: "high", next: "medium", later: "info", reference: "good" })[guidance.priority]
+                  : rawPriority === "high" || rawPriority === "1"
                     ? "high"
                     : rawPriority === "low"
                       ? "good"
@@ -505,22 +509,24 @@ function AnalysisEvidence({
                         {actionTypeLabels[row.type] ?? row.type}
                       </Badge>
                       <Badge
-                        tone={
-                          severity === "high"
+                        tone={guidance ? priorityTones[guidance.priority]
+                          : severity === "high"
                             ? "red"
                             : severity === "medium"
                               ? "amber"
                               : "green"
                         }
                       >
-                        {severity === "high"
+                        {guidance ? guidance.priority_label
+                          : severity === "high"
                           ? "Ưu tiên cao"
                           : severity === "medium"
                             ? "Cần kiểm tra"
                             : "Gợi ý bổ sung"}
                       </Badge>
                     </div>
-                    <h3>{row.title}</h3>
+                    <h3>{actionTitle(row)}</h3>
+                    {guidance ? <SuggestionGuide guidance={guidance} /> : <>
                     <div className="root-cause-compare">
                       {matchedItem && (
                         <span>
@@ -545,11 +551,12 @@ function AnalysisEvidence({
                           "Chưa có",
                       )}
                     </div>
+                    </>}
                     <Link
                       className="button primary small root-cause-cta"
                       href={`/user/suggestions?analysis=${analysis.id}`}
                     >
-                      Đưa vào danh sách việc cần làm{" "}
+                      Mở trong danh sách việc{" "}
                       <Icon name="arrow" size={14} />
                     </Link>
                   </article>

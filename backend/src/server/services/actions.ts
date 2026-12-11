@@ -3,6 +3,7 @@ import { type Account } from "../auth";
 import { ApiError, missing } from "../errors";
 import { insert } from "./catalog";
 
+import { guidanceContextSql, withGuidance } from "./guidance";
 import { productScope, assertRecord, assertAssignee } from "./stores";
 
 const transitions: Record<string, string[]> = {
@@ -51,7 +52,8 @@ export async function listActionCards(
       SELECT jsonb_agg(to_jsonb(w) || jsonb_build_object(
         'id',w.id::text,'analysis_id',w.analysis_id::text,
         'assigned_to',w.assigned_to::text,'created_by',w.created_by::text,
-        'product',jsonb_build_object('id',p.id::text,'name',p.name,'thumbnail_url',p.thumbnail_url)
+        'product',jsonb_build_object('id',p.id::text,'name',p.name,'thumbnail_url',p.thumbnail_url),
+        'guidance_context',${guidanceContextSql}
       ) ORDER BY selected.updated_at DESC,selected.id DESC)
       FROM current_page selected JOIN improvement_actions w ON w.id=selected.id
       JOIN product_analyses a ON a.id=w.analysis_id JOIN products p ON p.id=a.product_id
@@ -66,8 +68,8 @@ export async function listActionCards(
     [actor.id, filters.analysis_id ?? null, filters.type ?? null, filters.status ?? null,
       filters.search || null, limit, (page - 1) * limit],
   );
-  const { total, ...payload } = result;
-  return { ...payload, pagination: { page, limit, total } };
+  const { total, data, ...payload } = result;
+  return { ...payload, data: data.map(withGuidance), pagination: { page, limit, total } };
 }
 
 export async function getAction(recordId: string) {

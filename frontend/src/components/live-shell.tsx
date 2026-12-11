@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Account } from "@/types/api";
 import { Header } from "./layout/header";
 import { Sidebar } from "./layout/sidebar";
+import { ChatWidget } from "./chat-widget";
 
 import { workspacePages } from "@/lib/workspace-pages";
 
@@ -83,6 +84,7 @@ export function LiveShell({
             <span aria-hidden="true">↑</span>
           </button>
         )}
+        {account.role === "user" && !open && <ChatWidget key={account.id} accountId={account.id} />}
       </div>
     </div>
   );

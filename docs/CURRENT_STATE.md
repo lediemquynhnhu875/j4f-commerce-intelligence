@@ -1,6 +1,39 @@
 # Project State and Handoff
 
-Updated: 2026-12-10 (Asia/Saigon).
+Updated: 2026-12-11 (Asia/Saigon).
+
+## Readable Suggestions and Store Assistant - 2026-12-11
+
+Requested by Như after feedback that suggestions were too generic, Claude
+Code-assisted, branch `feature/frontend-recommendations-chatbot` from `main` at
+`da427fc`. Not committed, reviewed or deployed yet. Touches Mai's backend and
+Huy's frontend areas; both should review the PR.
+
+Changes:
+- Suggestions now show a plain headline, the reason with the product's own
+  figures, concrete steps by product type, effort, a finish condition and a
+  priority. Derived on read in `backend/src/server/services/guidance.ts`, so it
+  covers stored analyses with no migration, bundle change or re-scoring.
+- Products that sell at least as much as their peers are no longer told to
+  review their price as a priority.
+- "Hỏi Sellens" chat for store owners: `POST /workspace/assistant`
+  (`services/assistant.ts`) and `frontend/src/components/chat-widget.tsx`.
+  Rule-based; it refuses questions outside the store and the analysis.
+- See the [data contract](rules/data-contracts.md#readable-suggestions-guidance).
+
+Verification:
+- `npm test` in `backend`: 40 pass, 17 of them new.
+- Guidance generated for 6,000 stored suggestions read from Neon: no missing or
+  malformed text.
+- Local browser run on a seeded seller account: overview, suggestion and
+  analysis pages and the chat, plus a 390 px viewport; no console errors.
+- Playwright `tests/release`: 24 pass, 8 fail. The same 8 fail on `main` at
+  `da427fc`.
+
+Not verified: connected Playwright suites; the deployed site; wording with real
+sellers. The assistant matches keywords, so unusual phrasing may be refused.
+
+Deployment: backend first, then frontend. No environment variable is needed.
 
 ## README Banner Colours Match the Web App - 2026-12-10
 
@@ -17,8 +50,10 @@ Requested by Như, Claude Code-assisted, branch
   Layout and wording are unchanged.
 - The README header badges use the same colours.
 - Verification: rendered the SVG in headless Chrome and checked the diff. Not
-  checked on GitHub itself, or in its dark mode.
+  checked on GitHub itself, or in its dark mode. Merged as PR #34; the raw
+  files on `main` carry the new colours.
 
+## Peer-P25 Low-sales Status Live on the Web - 2026-12-10
 
 Same branch and owner as the ML part below. At Như's instruction, Claude Code
 also did the database/backend part (Mai's area) and the frontend part (Huy's
@@ -60,17 +95,48 @@ Neon migration (2026-12-10, with Như's approval):
 - The checksum drift is still open for Mai. Until it is reconciled,
   `npm run migrate` fails.
 
-Not verified:
-- No serving archive was packed: `clean_products.csv` and the live archive are
-  not on this machine.
-- Playwright suites were not run.
+Deployment, all on 2026-12-10:
+1. Migration 009 applied on Neon.
+2. Code merged as PR #33 (`88b2f99`); Huy redeployed Vercel and Render.
+3. Serving archive `sellens-ml-v3-oof-p25.zip` was built from
+   `sellens-ml-v3-oof.zip` by appending `low_sales_rule: peer_p25` to its
+   `pipeline.yml`; nothing else changed. Model `j4f-20261124T183412Z`.
+   - SHA-256 `9333440605b103d52ba53572130c1415eb0b509bce034f4ce2804897771a8aac`.
+   - It is kept outside Git in the contributor's local `ml/artifacts`.
+   - Before release, it loaded locally under its pinned package versions.
+     Scoring 3,000 corpus products flagged 33 (1.1%) as `below_peer_sales`,
+     with no errors. Listing-change checks were bypassed in that harness only.
+4. Như set the `ML_ASSET_*` variables on Render to this archive.
 
-Deployment order:
-1. Migration 009 on Neon (done).
-2. Merge and deploy backend, frontend and serving code. Older serving code
-   rejects the unknown `low_sales_rule` key.
-3. Publish a serving archive whose `pipeline.yml` has `low_sales_rule: peer_p25`
-   and update `ML_ASSET_*` on Render.
+Live check:
+- `/health/ready` reports `ready` with the same model version.
+- Neon holds a web analysis saved at 2026-12-10 08:37 UTC with
+  `pipeline_version` `rule-based-v3-peer-p25`.
+- No live `below_peer_sales` analysis has been observed yet.
+
+Peer similarity threshold aligned to 0.11 (2026-12-10):
+- The v3 archive's `pipeline.yml` still had `minimum_mean_peer_similarity:
+  0.10`, although the team raised it to 0.11 on 2026-11-18 (`56f036c`) and the
+  repository config says 0.11. At 0.10, 83.5% of 250 reviewed peer pairs were
+  relevant, below the 85% target; at 0.11, 85.6%. Both figures come from an
+  earlier taxonomy's peers and were not re-measured on v3.
+- New archive `sellens-ml-v3-oof-p25-s011.zip` (SHA-256
+  `3b452c4155b41c139fa2d8515d4513cbefc81ccff53e6b369879e704f1822209`) differs
+  from `sellens-ml-v3-oof-p25.zip` only in that line.
+  - It loaded locally, and the same 3,000 corpus products were re-scored with
+    no errors.
+  - `insufficient_data` rose from 463 to 559 (+3.2 percentage points).
+  - `below_peer_sales` stayed at 33.
+- Như switched Render to it. Neon shows three web analyses from 10:23 UTC
+  onwards with config hash `c96d6960...` (the 0.11 archive) and rule
+  `rule-based-v3-peer-p25`.
+- Previous archive for rollback: `sellens-ml-v3-oof-p25.zip`, SHA-256
+  `9333440605b103d52ba53572130c1415eb0b509bce034f4ce2804897771a8aac`.
+
+Rollback to before peer-P25: set `ML_ASSET_GITHUB_FILE=sellens-ml-v3-oof.zip` and
+`ML_ASSET_SHA256=ebd7196fa651ea6ef005a61e743a2b22a1c0f707549531c58930d15de8f2e793`.
+
+Not verified: Playwright suites; the new label and evidence row in the live UI.
 
 Stored analyses keep their old status until a product is re-analysed or a new
 import run (new run key) is made.
@@ -884,11 +950,17 @@ Historical planning evidence: [planning audit](verification/planning-audit.md).
 
 ## Active Tasks
 
-Current ML request: Như, Claude Code-assisted, branch
+Current request: Như, Claude Code-assisted, branch
+`feature/frontend-recommendations-chatbot`. Scope: readable suggestions and a
+store assistant. Status: implemented locally, awaiting commit, review and
+deployment.
+
+Previous ML request: Như, Claude Code-assisted, branch
 `feature/ml-low-sales-peer-p25`. Scope: peer-P25 low-sales rule (decision
 0014), enabled in config with database, backend and frontend support done on
-the same branch at Như's instruction. Status: done locally and verified; awaiting
-commit, PR review by Mai and Huy, Neon migration and deployment.
+the same branch at Như's instruction. Status: merged (PR #33) and live on the
+web since 2026-12-10. Open: reconciling the migration checksum drift (Mai);
+re-scoring stored analyses, if wanted, needs a new import run.
 
 Previous suggestion-card request: requesting contributor, Codex-assisted,
 continuing the connected F006/T011 presentation amendment on `first_demo`.

@@ -134,6 +134,12 @@ const paths: Record<string, ReactNode> = {
       <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
     </>
   ),
+  chat: (
+    <>
+      <path d="M4 4h16v12H9l-5 4V4Z" />
+      <path d="M8 9h8M8 12h5" />
+    </>
+  ),
   upload: (
     <>
       <path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5" />
