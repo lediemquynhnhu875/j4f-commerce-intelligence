@@ -6,8 +6,8 @@ Updated: 2026-12-11 (Asia/Saigon).
 
 Requested by Như after feedback that suggestions were too generic, Claude
 Code-assisted, branch `feature/frontend-recommendations-chatbot` from `main` at
-`da427fc`. Not committed, reviewed or deployed yet. Touches Mai's backend and
-Huy's frontend areas; both should review the PR.
+`da427fc`. Merged in PR #37 (`main` at `bce6d7b`), deployed by Huy and live on
+the web since 2026-12-11. Touches Mai's backend and Huy's frontend areas.
 
 Changes:
 - Suggestions now show a plain headline, the reason with the product's own
@@ -30,10 +30,21 @@ Verification:
 - Playwright `tests/release`: 24 pass, 8 fail. The same 8 fail on `main` at
   `da427fc`.
 
-Not verified: connected Playwright suites; the deployed site; wording with real
-sellers. The assistant matches keywords, so unusual phrasing may be refused.
+- Chat colours changed after contributor feedback that the text was hard to
+  read: user messages are dark text on light purple. Confirmed in the live CSS.
+- Live site, seeded seller account: backend ready with the database connected;
+  the assistant answered three store questions and refused an out-of-scope one,
+  each in 0.6-1.5 s; all 19 suggestion cards show the new guidance; no console
+  errors. An earlier live run stalled on its second question; a rerun with
+  different waits did not, and the cause is unknown.
 
-Deployment: backend first, then frontend. No environment variable is needed.
+Not verified: connected Playwright suites; accepting or rejecting suggestions
+and running a new analysis on the live site (both change real data); wording
+with real sellers. The assistant matches keywords, so unusual phrasing may be
+refused.
+
+Next step: collect seller feedback on the wording. No environment variable,
+migration or bundle change was needed.
 
 ## README Banner Colours Match the Web App - 2026-12-10
 
@@ -952,8 +963,7 @@ Historical planning evidence: [planning audit](verification/planning-audit.md).
 
 Current request: Như, Claude Code-assisted, branch
 `feature/frontend-recommendations-chatbot`. Scope: readable suggestions and a
-store assistant. Status: implemented locally, awaiting commit, review and
-deployment.
+store assistant. Status: merged (PR #37) and live on the web since 2026-12-11.
 
 Previous ML request: Như, Claude Code-assisted, branch
 `feature/ml-low-sales-peer-p25`. Scope: peer-P25 low-sales rule (decision
