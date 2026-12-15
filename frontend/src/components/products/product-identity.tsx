@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui";
 export function ProductIdentity({
   name,
   image,
+  onImageError,
   detail,
   code,
   imageSize = 52,
@@ -15,6 +16,7 @@ export function ProductIdentity({
 }: {
   name: string;
   image?: string | null;
+  onImageError?: (url: string) => void;
   detail?: string | null;
   code?: string;
   imageSize?: number;
@@ -29,7 +31,10 @@ export function ProductIdentity({
       width={imageSize}
       height={imageSize}
       unoptimized
-      onError={() => setFailedUrl(image)}
+      onError={() => {
+        setFailedUrl(image);
+        onImageError?.(image);
+      }}
     />
   ) : (
     <span

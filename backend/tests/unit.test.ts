@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { matchesMigration, migrationChecksum } from "../scripts/lib/migration-checksum";
 import assert from "node:assert/strict";
 import { hashPassword, verifyPassword } from "../src/server/auth";
 import {
@@ -278,5 +279,40 @@ test("Google quick login rejects unregistered Google accounts with 403 ACCOUNT_N
     else process.env.GOOGLE_CLIENT_ID = prevId;
     if (prevSecret === undefined) delete process.env.CLIENT_SECRET;
     else process.env.CLIENT_SECRET = prevSecret;
+  }
+});
+
+test("guest sign-in is opt-in and does not accept a browser-selected account", async () => {
+  const previous = process.env.GUEST_USER_ID;
+  try {
+    for (const setting of ["", "invalid", "0", "9223372036854775808"]) {
+      process.env.GUEST_USER_ID = setting;
+      const providers = await handle(new Request("http://localhost/api/v1/auth/providers"), ["auth", "providers"]);
+      assert.equal((await providers.json()).data.guest_enabled, false);
+      const response = await handle(new Request("http://localhost/api/v1/auth/guest", {
+        method: "POST", body: JSON.stringify({ user_id: "1" }),
+      }), ["auth", "guest"]);
+      assert.equal(response.status, 503);
+      assert.equal((await response.json()).error.code, "GUEST_UNAVAILABLE");
+    }
+    process.env.GUEST_USER_ID = "42";
+    const providers = await handle(new Request("http://localhost/api/v1/auth/providers"), ["auth", "providers"]);
+    assert.equal((await providers.json()).data.guest_enabled, true);
+  } finally {
+    if (previous === undefined) delete process.env.GUEST_USER_ID;
+    else process.env.GUEST_USER_ID = previous;
+  }
+});
+
+test("migration checks allow uniform Git line endings and reject SQL edits", () => {
+  const lf = "SELECT 1;\nSELECT 2;\n";
+  const crlf = lf.replace(/\n/g, "\r\n");
+  for (const stored of [lf, crlf]) {
+    const checksum = migrationChecksum(stored);
+    assert.ok(matchesMigration(lf, checksum));
+    assert.ok(matchesMigration(crlf, checksum));
+    assert.equal(matchesMigration(lf.replace("2", "3"), checksum), false);
+    assert.equal(matchesMigration(lf.trimEnd(), checksum), false);
+    assert.equal(matchesMigration(lf.replace("\n", "\r\n"), checksum), false);
   }
 });

@@ -1,18 +1,28 @@
-import type { Account } from "../auth";
-import { pool } from "../db";
+import { guestUserId, type Account } from "../auth";
+import { pool } from "../request-db";
 import { guidanceContextSql, withGuidance } from "./guidance";
 import { workspaceStatsFields } from "./stores";
 
+const previewSize = 8;
+
 export async function storeOverview(actor: Account) {
+  // The designated demo store is presented both by its owner and by guests.
+  // Ordinary stores keep the indexed score order without an extra product join.
+  const demo = actor.is_guest || actor.id === guestUserId();
+  const photoRank = demo ? "nullif(btrim(photo.thumbnail_url), '') IS NOT NULL" : "false";
+  const photoJoin = demo ? "JOIN products photo ON photo.id=c.product_id AND photo.store_id=s.store_id" : "";
   const { rows: [overview] } = await pool().query(
     `WITH scope AS MATERIALIZED (
       SELECT ${workspaceStatsFields}, stats.* FROM stores s
       JOIN store_stats stats ON stats.store_id=s.id
       WHERE s.owner_user_id=$1 AND s.is_active
     ), priorities AS (
-      SELECT c.analysis_id, c.product_id, c.status, coalesce(c.priority_score,-1) AS score
+      SELECT c.analysis_id, c.product_id, c.status, coalesce(c.priority_score,-1) AS score,
+        ${photoRank} AS has_photo
       FROM scope s JOIN store_current_analysis c ON c.store_id=s.store_id
-      WHERE c.open_count>0 ORDER BY score DESC,c.analysis_id LIMIT 8
+      ${photoJoin}
+      WHERE c.open_count>0 ORDER BY has_photo DESC,score DESC,c.analysis_id
+      LIMIT ${demo ? previewSize * 2 : previewSize}
     ), suggestions AS (
       SELECT w.id,w.type,w.status,w.title,w.origin,w.rule_id,w.analysis_id,c.product_id,
         w.original_suggestion_json->'evidence' AS evidence
@@ -47,7 +57,7 @@ export async function storeOverview(actor: Account) {
           'classification',coalesce(a.product_type,c.name),
           'observed_sold',a.input_snapshot_json->'quantity_sold',
           'reference_sold',a.reference_sold::text,'sales_gap',a.sales_gap::text
-        ) ORDER BY r.score DESC,r.analysis_id)
+        ) ORDER BY r.has_photo DESC,r.score DESC,r.analysis_id)
         FROM priorities r JOIN product_analyses a ON a.id=r.analysis_id
         JOIN products p ON p.id=r.product_id LEFT JOIN categories c ON c.id=p.category_id
       ),'[]') AS priority,
@@ -61,5 +71,13 @@ export async function storeOverview(actor: Account) {
       ),'[]') AS suggestions`,
     [actor.id],
   );
-  return { ...overview, suggestions: overview.suggestions.map(withGuidance) };
+  const result = { ...overview, suggestions: overview.suggestions.map(withGuidance) };
+  if (!demo) return result;
+  // Only the browser knows which saved thumbnails still load.
+  return {
+    ...result,
+    priority: overview.priority.slice(0, previewSize),
+    priority_alternates: overview.priority.slice(previewSize)
+      .filter((row: { thumbnail_url: string | null }) => row.thumbnail_url?.trim()),
+  };
 }

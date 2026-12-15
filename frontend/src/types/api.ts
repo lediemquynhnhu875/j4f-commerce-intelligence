@@ -7,6 +7,8 @@ export type Store = {
   product_count?: number;
 };
 export type Account = {
+  is_guest?: boolean;
+  guest_revision?: string;
   id: string;
   full_name: string;
   updated_at?: string;
@@ -206,6 +208,7 @@ export type StoreOverview = {
     sales_gap: string | null;
     status: string;
   })[];
+  priority_alternates?: StoreOverview["priority"];
   suggestions: (Pick<
     Action,
     "id" | "type" | "status" | "title" | "analysis_id" | "guidance"

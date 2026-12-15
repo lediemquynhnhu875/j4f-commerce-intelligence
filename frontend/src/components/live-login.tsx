@@ -5,6 +5,7 @@ import { OtpCodeInput } from "@/components/auth/otp-input";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api-client";
+import { announceSessionChange } from "@/lib/use-live-session";
 import { recordWelcomeNotification } from "@/lib/notifications";
 import type { Account } from "@/types/api";
 import { Badge, Icon, Logo } from "./ui";
@@ -66,6 +67,20 @@ function LiveLoginContent() {
   const [notice, setNotice] = useState(() => params.get("hint") ?? "");
   const [error, setError] = useState(() => params.get("auth_error") ?? "");
   const [pending, setPending] = useState(false);
+
+  const [guestEnabled, setGuestEnabled] = useState(false);
+  const [guestPending, setGuestPending] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void api<{ data: { guest_enabled?: boolean } }>("auth/providers", {
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (!controller.signal.aborted) setGuestEnabled(data.guest_enabled === true);
+    }).catch(() => {
+      // An unavailable optional provider must not block regular sign-in.
+    });
+    return () => controller.abort();
+  }, []);
 
   // Login form state
   const [email, setEmail] = useState("");
@@ -177,23 +192,28 @@ function LiveLoginContent() {
     }
   }
 
-  async function submitLogin(event: FormEvent) {
-    event.preventDefault();
+  async function signIn(guest = false) {
+    if (pending) return;
+    setGuestPending(guest);
     setPending(true);
     setError("");
     setNotice("");
     try {
-      const result = await api<{ data: { account: Account } }>("auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
+      const result = await api<{ data: { account: Account } }>(
+        guest ? "auth/guest" : "auth/login",
+        {
+          method: "POST",
+          body: guest ? undefined : JSON.stringify({ email: email.trim(), password }),
+        },
+      );
       setPassword("");
-      window.dispatchEvent(new Event("sellens-session-changed"));
+      announceSessionChange("login");
       router.push(`/${result.data.account.role}/overview`);
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
     } finally {
+      setGuestPending(false);
       setPending(false);
     }
   }
@@ -421,7 +441,10 @@ function LiveLoginContent() {
                 đã đăng ký.
               </p>
               {notice && <div className="auth-success-banner">{notice}</div>}
-              <form onSubmit={submitLogin}>
+              <form onSubmit={(event) => {
+                event.preventDefault();
+                void signIn();
+              }}>
                 <label htmlFor="email">Địa chỉ email</label>
                 <input
                   id="email"
@@ -473,7 +496,7 @@ function LiveLoginContent() {
                   className="button primary login-submit"
                   disabled={pending}
                 >
-                  {pending ? "Đang đăng nhập…" : "Đăng nhập"}
+                  {pending && !guestPending ? "Đang đăng nhập…" : "Đăng nhập"}
                   <Icon name="arrow" />
                 </button>
               </form>
@@ -489,6 +512,22 @@ function LiveLoginContent() {
                 <GoogleGlyph />
                 Đăng nhập nhanh với Google
               </button>
+              {guestEnabled && (
+                <>
+                  <button
+                    type="button"
+                    className="google-auth-btn guest-auth-btn"
+                    disabled={pending}
+                    onClick={() => void signIn(true)}
+                  >
+                    <Icon name="users" size={18} />
+                    {guestPending ? "Đang mở cửa hàng demo…" : "Đăng nhập với tư cách khách"}
+                  </button>
+                  <small className="guest-session-note">
+                    Mọi khách đều có thể xem và sửa dữ liệu trong shop demo chung. Thay đổi vẫn được lưu sau khi đăng xuất. Chỉ nhập dữ liệu mẫu.
+                  </small>
+                </>
+              )}
               <p className="auth-switch-hint">
                 Chưa có tài khoản?{" "}
                 <button

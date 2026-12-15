@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { LiveShell } from "@/components/live-shell";
+import { useStoreHeader } from "@/components/live-shell";
+import { WorkspaceSkeleton } from "./workspace-skeleton";
 import { ErrorPopup } from "@/components/popup";
 import { Icon, Panel } from "@/components/ui";
 import { exportSaved } from "@/lib/analysis-presentation";
@@ -36,7 +37,8 @@ export function WorkspaceLayout({
   onExport,
   onRefresh,
 }: WorkspaceLayoutProps) {
-  const { account, logout } = useAuth();
+  const { account } = useAuth();
+  useStoreHeader(storeName, suggestionCount);
   const { role } = account;
   const title = workspacePages[role].find((item) => item.slug === page)?.label;
   const [exporting, setExporting] = useState(false);
@@ -55,13 +57,7 @@ export function WorkspaceLayout({
   }
 
   return (
-    <LiveShell
-      account={account}
-      page={page}
-      storeName={storeName ?? undefined}
-      suggestionCount={suggestionCount}
-      onLogout={logout}
-    >
+    <>
       <section
         className="page-hero page-header-compact"
         data-workspace-page={page}
@@ -76,7 +72,7 @@ export function WorkspaceLayout({
               <div>
                 <small>Cập nhật gần nhất</small>
                 <strong>
-                  {latestResult
+                  {loading && !latestResult ? "Đang tải…" : latestResult
                     ? new Date(latestResult).toLocaleDateString("vi-VN")
                     : "Chưa có"}
                 </strong>
@@ -107,10 +103,8 @@ export function WorkspaceLayout({
         </div>
       </section>
       {exportError && <ErrorPopup message={exportError} />}
-      {loading && (
-        <Panel>
-          <p role="status">Đang tải dữ liệu…</p>
-        </Panel>
+      {loading && !children && (
+        <WorkspaceSkeleton variant={page === "overview" ? "overview" : "rows"} />
       )}
       {error && (
         <Panel>
@@ -121,6 +115,6 @@ export function WorkspaceLayout({
         </Panel>
       )}
       {children}
-    </LiveShell>
+    </>
   );
 }

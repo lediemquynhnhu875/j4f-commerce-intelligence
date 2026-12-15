@@ -9,6 +9,7 @@ import {
 } from "@/components/admin/admin-list";
 import { Badge, Empty, Panel, Stat } from "@/components/ui";
 
+import { WorkspaceSkeleton } from "@/components/layout/workspace-skeleton";
 import { WorkspaceLayout } from "@/components/layout/workspace-layout";
 import { exportAdminWorkspace } from "@/lib/workspace-data";
 
@@ -68,34 +69,36 @@ function StoresList({ refreshVersion }: { refreshVersion: number }) {
           </select>
         </AdminListSearch>
         {list.error && <ErrorPopup message={list.error} />}
-        {!list.result && !list.error && <p role="status">Đang tải cửa hàng…</p>}
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>MÃ STORE</th>
-                <th>TÊN CỬA HÀNG</th>
-                <th>CHỦ SỞ HỮU</th>
-                <th>SẢN PHẨM</th>
-                <th>TRẠNG THÁI</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stores.map((store) => (
-                <tr key={store.id}>
-                  <td>#{store.id}</td>
-                  <td>{store.name}</td>
-                  <td>{store.owner?.full_name ?? store.owner_user_id}</td>
-                  <td>{store.product_count ?? 0}</td>
-                  <td>
-                    <Badge tone={store.is_active ? "green" : "gray"}>
-                      {store.is_active ? "Hoạt động" : "Tạm dừng"}
-                    </Badge>
-                  </td>
+        {!list.result && !list.error && <WorkspaceSkeleton label="Đang tải cửa hàng…" />}
+        <div className="table-card responsive-kv-card">
+          <div className="table-scroll">
+            <table className="responsive-kv-table">
+              <thead>
+                <tr>
+                  <th>MÃ STORE</th>
+                  <th>TÊN CỬA HÀNG</th>
+                  <th>CHỦ SỞ HỮU</th>
+                  <th>SẢN PHẨM</th>
+                  <th>TRẠNG THÁI</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {stores.map((store) => (
+                  <tr key={store.id}>
+                    <td data-label="Mã Store">#{store.id}</td>
+                    <td className="responsive-kv-title">{store.name}</td>
+                    <td data-label="Chủ sở hữu">{store.owner?.full_name ?? store.owner_user_id}</td>
+                    <td data-label="Sản phẩm">{store.product_count ?? 0}</td>
+                    <td data-label="Trạng thái">
+                      <Badge tone={store.is_active ? "green" : "gray"}>
+                        {store.is_active ? "Hoạt động" : "Tạm dừng"}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
         {list.result && !stores.length && (
           <Empty title="Không tìm thấy cửa hàng" />

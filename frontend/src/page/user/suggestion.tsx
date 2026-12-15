@@ -15,6 +15,7 @@ import type { List, Action, History, Account } from "@/types/api";
 import { ActionAnalysisPicker } from "@/components/analysis/action-analysis-picker";
 import { Badge, Empty, Icon, Modal, Panel } from "@/components/ui";
 
+import { WorkspaceSkeleton } from "@/components/layout/workspace-skeleton";
 import { WorkspaceLayout } from "@/components/layout/workspace-layout";
 import { useAuth } from "@/page/auth";
 import { useWorkspaceData } from "@/lib/use-workspace-data";
@@ -533,9 +534,7 @@ function SuggestionList({
       {error && !editor && !adding && <ErrorPopup message={error} />}
       {listError && <ErrorPopup message={listError} />}
       {!current && !listError && (
-        <Panel>
-          <p role="status">Đang tải đề xuất…</p>
-        </Panel>
+        <WorkspaceSkeleton label="Đang tải đề xuất…" variant="cards" />
       )}
       {current &&
         (visible.length === 0 ? (

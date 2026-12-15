@@ -42,17 +42,16 @@ export async function api<T>(
     );
   }
 
-  const payload: unknown = await response.json();
-
+  if (
+    typeof window !== "undefined" && response.status === 401 &&
+    (!path.startsWith("auth/") || path === "auth/logout" || path === "auth/guest-revision") &&
+    !options.signal?.aborted
+  ) {
+    window.dispatchEvent(new Event("sellens-session-expired"));
+  }
   if (!response.ok) {
-    const errorPayload = payload as ApiErrorResponse;
-    if (
-      typeof window !== "undefined" &&
-      response.status === 401 &&
-      !path.startsWith("auth/")
-    ) {
-      window.dispatchEvent(new Event("sellens-session-expired"));
-    }
+    // A proxy may send an empty or non-JSON denial. Keep its HTTP status.
+    const errorPayload: ApiErrorResponse = (await response.json().catch(() => null)) ?? {};
 
     const detail = errorPayload.error?.details
       ?.map(
@@ -76,7 +75,7 @@ export async function api<T>(
     );
   }
 
-  return payload as T;
+  return response.json() as Promise<T>;
 }
 
 export async function allPages<T>(

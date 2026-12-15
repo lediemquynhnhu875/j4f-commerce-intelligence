@@ -1,5 +1,5 @@
 import { readFile, readdir } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { matchesMigration, migrationChecksum } from "./lib/migration-checksum";
 import { pool, transaction } from "../src/server/db";
 
 try {
@@ -16,10 +16,9 @@ try {
     for (const file of files) {
       const version = file.slice(0,-4);
       const sql = await readFile(new URL(file,directory),"utf8");
-      const checksum = createHash("sha256").update(sql).digest("hex");
       const applied = await client.query("SELECT checksum FROM sellens_migrations WHERE version=$1",[version]);
       if (applied.rows[0]) {
-        if (applied.rows[0].checksum !== checksum) throw new Error("Migration checksum changed; do not edit applied migrations");
+        if (!matchesMigration(sql, applied.rows[0].checksum)) throw new Error(`Migration checksum changed for ${version}. Check the original SQL.`);
         messages.push(`${version}: already applied`); continue;
       }
       if (version === "004_single_user_store") {
@@ -28,7 +27,7 @@ try {
         await client.query("SELECT set_config('sellens.legacy_owner_email',$1,true)",[email]);
       }
       await client.query(sql);
-      await client.query("INSERT INTO sellens_migrations(version,checksum) VALUES($1,$2)",[version,checksum]);
+      await client.query("INSERT INTO sellens_migrations(version,checksum) VALUES($1,$2)",[version,migrationChecksum(sql)]);
       messages.push(`${version}: applied`);
     }
     return messages;

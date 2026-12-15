@@ -146,6 +146,9 @@ npm run test:ml-sample
 Uses local SEED_USER1 credentials and writes sanitized results to ignored
 `tmp/ml-sample-http.json`. `npm test` checks selection and source/status validation.
 The migration runner discovers ordered numbered SQL files and checks each checksum.
+For an existing file it also accepts the exact SHA-256 of the opposite uniform
+Git line ending (LF or CRLF). It leaves all recorded checksums untouched and
+rejects other differences.
 
 ## Legacy sample cleanup
 
@@ -204,16 +207,30 @@ after building. Existing scaffold greeting routes remain available.
 
 ## Endpoints
 
-All paths are under `/api/v1`. Opaque Bearer sessions expire after 24 hours; only
+All paths are under `/api/v1`. Set backend-only `GUEST_USER_ID` to the
+active reviewer's ID for a dedicated public demo store. Leave it empty to disable
+guest access. Apply migrations through 011 with `npm run db:migrate`. The first
+guest login seeds a shared demo from the configured template. All guests can
+read, change, analyze and export its contents. Use only public sample data.
+One-hour sessions expire independently. Signing out preserves the demo.
+See [ADR 0018](../docs/decisions/0018-shared-guest-store.md).
+
+Exercise shared access and template isolation with `tests/guest-workspaces.sql` on a disposable
+migrated database. The script rolls back test rows. Identity sequences advance.
+
+Regular Bearer sessions expire after 24 hours. Only
 token hashes are stored. Each protected request checks the current active account
 and role. Logout, suspension, password/role changes revoke sessions; reactivation
-does not revive them. Login is limited to 20 attempts/email/15 minutes. No public
-registration or arbitrary-SQL endpoint exists; account DTOs never include hashes.
+does not revive them. Password login is limited to 20 attempts/email/15 minutes.
+Self-registration requires email verification. No arbitrary-SQL endpoint exists and account DTOs never include hashes.
 
 | Path | Methods | Permission / behavior |
 | --- | --- | --- |
 | `/health`, `/ready` | GET | Public liveness / `SELECT 1` connectivity |
 | `/auth/login` | POST | Public email/password login |
+| `/auth/guest` | POST | No credentials or account selector. Shared demo with separate one-hour sessions when GUEST_USER_ID is configured |
+| `/auth/guest-revision` | GET | Current shared store revision for authenticated guests |
+| `/auth/providers` | GET | Includes guest_enabled for the login page |
 | `/auth/me`, `/auth/logout` | GET / POST | Active account / revoke current token |
 | `/products`, `/products/:id` | GET | Store owner; active list by default, `archived=true` for archived products |
 | `/products`, `/products/:id` | POST / PATCH, DELETE | Store owner creates, updates or archives products; saved history remains accessible |

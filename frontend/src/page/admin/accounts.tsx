@@ -11,6 +11,7 @@ import {
   useAdminList,
 } from "@/components/admin/admin-list";
 
+import { WorkspaceSkeleton } from "@/components/layout/workspace-skeleton";
 import { WorkspaceLayout } from "@/components/layout/workspace-layout";
 import { exportAdminWorkspace } from "@/lib/workspace-data";
 import { useAuth } from "@/page/auth";
@@ -234,71 +235,73 @@ function AccountsList({
         </div>
         {list.error && <ErrorPopup message={list.error} />}
         {!list.result && !list.error && (
-          <p role="status">Đang tải tài khoản…</p>
+          <WorkspaceSkeleton label="Đang tải tài khoản…" />
         )}
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>TÊN</th>
-                <th>EMAIL</th>
-                <th>VAI TRÒ</th>
-                <th>TRẠNG THÁI</th>
-                <th>THAO TÁC</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(list.result?.data ?? [])
-                .map((original) =>
-                  overrides[original.id] &&
-                  (overrides[original.id].updated_at ?? "") >=
-                    (original.updated_at ?? "")
-                    ? overrides[original.id]
-                    : original,
-                )
-                .map((account) => (
-                  <tr key={account.id}>
-                    <td>{account.full_name}</td>
-                    <td>{account.email}</td>
-                    <td>{account.role === "admin" ? "Admin" : "User"}</td>
-                    <td>
-                      <Badge tone={account.is_active ? "green" : "gray"}>
-                        {account.is_active ? "Hoạt động" : "Tạm khóa"}
-                      </Badge>
-                    </td>
-                    <td>
-                      <div className="catalog-row-actions">
-                        <button
-                          type="button"
-                          className="button subtle small"
-                          disabled={pendingIds.has(account.id)}
-                          onClick={() => {
-                            setEditing(account);
-                            setError("");
-                          }}
-                        >
-                          Sửa / Đổi MK
-                        </button>
-                        <button
-                          type="button"
-                          className="button subtle small"
-                          disabled={
-                            pendingIds.has(account.id) || account.id === actor.id
-                          }
-                          onClick={() => toggle(account)}
-                        >
-                          {pendingIds.has(account.id)
-                            ? "Đang lưu…"
-                            : account.is_active
-                              ? "Tạm khóa"
-                              : "Kích hoạt"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+        <div className="table-card responsive-kv-card">
+          <div className="table-scroll">
+            <table className="responsive-kv-table">
+              <thead>
+                <tr>
+                  <th>TÊN</th>
+                  <th>EMAIL</th>
+                  <th>VAI TRÒ</th>
+                  <th>TRẠNG THÁI</th>
+                  <th>THAO TÁC</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(list.result?.data ?? [])
+                  .map((original) =>
+                    overrides[original.id] &&
+                    (overrides[original.id].updated_at ?? "") >=
+                      (original.updated_at ?? "")
+                      ? overrides[original.id]
+                      : original,
+                  )
+                  .map((account) => (
+                    <tr key={account.id}>
+                      <td className="responsive-kv-title">{account.full_name}</td>
+                      <td data-label="Email">{account.email}</td>
+                      <td data-label="Vai trò">{account.role === "admin" ? "Admin" : "User"}</td>
+                      <td data-label="Trạng thái">
+                        <Badge tone={account.is_active ? "green" : "gray"}>
+                          {account.is_active ? "Hoạt động" : "Tạm khóa"}
+                        </Badge>
+                      </td>
+                      <td className="responsive-kv-actions">
+                        <div className="catalog-row-actions">
+                          <button
+                            type="button"
+                            className="button subtle small"
+                            disabled={pendingIds.has(account.id)}
+                            onClick={() => {
+                              setEditing(account);
+                              setError("");
+                            }}
+                          >
+                            Sửa / Đổi MK
+                          </button>
+                          <button
+                            type="button"
+                            className="button subtle small"
+                            disabled={
+                              pendingIds.has(account.id) || account.id === actor.id
+                            }
+                            onClick={() => toggle(account)}
+                          >
+                            {pendingIds.has(account.id)
+                              ? "Đang lưu…"
+                              : account.is_active
+                                ? "Tạm khóa"
+                                : "Kích hoạt"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         </div>
         {list.result && !list.result.data.length && <Empty />}
         {list.result && (

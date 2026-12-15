@@ -1,7 +1,7 @@
 import { Suspense, type ComponentType } from "react";
 import { notFound } from "next/navigation";
 import { isWorkspacePage, type Role } from "@/lib/workspace-pages";
-import { Auth } from "@/page/auth";
+import { WorkspaceSkeleton } from "@/components/layout/workspace-skeleton";
 import UserOverview from "@/page/user/overview";
 import UserProduct from "@/page/user/product";
 import UserAnalysis from "@/page/user/analysis";
@@ -38,11 +38,7 @@ async function Workspace({
   const Screen = screens[role][page];
   if (!Screen) notFound();
 
-  return (
-    <Auth role={role}>
-      <Screen />
-    </Auth>
-  );
+  return <Screen />;
 }
 export default function Page({
   params,
@@ -50,7 +46,7 @@ export default function Page({
   params: Promise<{ role: string; page: string }>;
 }) {
   return (
-    <Suspense fallback={<p role="status">Đang tải không gian làm việc…</p>}>
+    <Suspense fallback={<WorkspaceSkeleton />}>
       <Workspace params={params} />
     </Suspense>
   );
