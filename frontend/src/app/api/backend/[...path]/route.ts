@@ -54,7 +54,11 @@ async function proxy(request: Request, context: Context) {
     headers["Content-Type"] =
       request.headers.get("content-type") ?? "application/json";
   }
-  const signal = AbortSignal.timeout(analyzesProduct ? 165_000 : 15_000);
+  const endpoint = path.join("/");
+  const isLogin = endpoint === "auth/login" || endpoint === "auth/guest";
+  // Allow the demo service time to wake up on the first visit.
+  const demoRequest = endpoint === "auth/providers" || endpoint === "auth/guest";
+  const signal = AbortSignal.timeout(analyzesProduct ? 165_000 : demoRequest ? 90_000 : 15_000);
   try {
     const base = process.env.BACKEND_API_URL ?? "http://127.0.0.1:3001/api/v1";
     const target = `${base.replace(/\/$/, "")}/${path.map(encodeURIComponent).join("/")}${new URL(request.url).search}`;
@@ -67,7 +71,6 @@ async function proxy(request: Request, context: Context) {
       signal,
     });
     const payload = await upstream.json();
-    const isLogin = path.join("/") === "auth/login";
     let accessToken: string | undefined;
     if (isLogin && upstream.ok) {
       accessToken = payload.data.access_token;
@@ -84,11 +87,11 @@ async function proxy(request: Request, context: Context) {
         sameSite: "lax",
         secure: new URL(publicOrigin).protocol === "https:",
         path: "/",
-        maxAge: 86400,
+        maxAge: payload.data.expires_in ?? 86400,
       });
     if (
       (!isLogin && upstream.status === 401) ||
-      (path.join("/") === "auth/logout" && upstream.ok)
+      (endpoint === "auth/logout" && upstream.ok)
     )
       response.cookies.delete(SESSION);
     return response;

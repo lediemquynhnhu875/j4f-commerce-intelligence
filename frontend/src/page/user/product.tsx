@@ -27,6 +27,7 @@ import { ImportProducts } from "@/components/products/import-products";
 import { ProductFormModal } from "@/components/products/product-form-modal";
 import { mlAnalysisLabels } from "@/lib/api-client";
 
+import { WorkspaceSkeleton } from "@/components/layout/workspace-skeleton";
 import { WorkspaceLayout } from "@/components/layout/workspace-layout";
 import { useWorkspaceData } from "@/lib/use-workspace-data";
 import { loadWorkspaceSummary } from "@/lib/workspace-data";
@@ -581,7 +582,7 @@ function Catalog({
             })}
           </tbody>
         </table>
-        {!current && !error && <p role="status">Đang tải sản phẩm…</p>}
+        {!current && !error && <WorkspaceSkeleton label="Đang tải sản phẩm…" />}
         {current && !visible.length && (
           archivedOnly ? <Empty title="Không có sản phẩm đã lưu trữ" /> :
           search || category || status || analysableOnly

@@ -1,5 +1,5 @@
 import type { Account } from "../auth";
-import { pool } from "../db";
+import { pool } from "../request-db";
 
 const LOW_SALES_STATUSES = [
   "positive_feedback_low_sales",

@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
 import { Icon } from "@/components/ui";
 import type { AssistantReply } from "@/types/api";
 
 type Message = { id: number; from: "user" | "bot"; text: string; reply?: AssistantReply };
 type Chat = {
-  accountId: string; messages: Message[]; product: AssistantReply["product"];
+  messages: Message[]; product: AssistantReply["product"];
   open: boolean; busy: boolean;
 };
 
@@ -17,24 +17,9 @@ const welcome: AssistantReply = {
   bullets: [], links: [], choices: [], product: null,
   suggestions: ["Tôi nên làm gì trước?", "Sản phẩm nào bán chậm?", "Sản phẩm nào bán chạy nhất?", "Sellens tính “bán thấp” như thế nào?"],
 };
-const start = (accountId: string): Chat => ({
-  accountId, product: null, open: false, busy: false, messages: [{ id: 0, from: "bot", text: welcome.text, reply: welcome }],
+const start = (): Chat => ({
+  product: null, open: false, busy: false, messages: [{ id: 0, from: "bot", text: welcome.text, reply: welcome }],
 });
-// Every page has its own shell, and Next keeps visited pages mounted but hidden,
-// so the conversation is shared here instead of in component state. It lives in
-// memory only and is replaced when another account signs in.
-let shared: Chat | null = null;
-const listeners = new Set<() => void>();
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
-function update(accountId: string, change: (chat: Chat) => Partial<Chat>) {
-  const current = shared?.accountId === accountId ? shared : start(accountId);
-  shared = { ...current, ...change(current) };
-  listeners.forEach((listener) => listener());
-}
-
 /** The product on the analysis page, so "sản phẩm này" means what is on screen. */
 function productOnScreen() {
   if (!window.location.pathname.endsWith("/analysis")) return null;
@@ -42,10 +27,9 @@ function productOnScreen() {
   return id && /^[1-9]\d{0,18}$/.test(id) ? id : null;
 }
 
-export function ChatWidget({ accountId }: { accountId: string }) {
-  const saved = useSyncExternalStore(subscribe, () => shared, () => null);
-  const initial = useMemo(() => start(accountId), [accountId]);
-  const chat = saved?.accountId === accountId ? saved : initial;
+export function ChatWidget() {
+  // The shared shell persists across pages and is discarded on identity changes.
+  const [chat, setChat] = useState(start);
   const { open, busy } = chat;
   const panelId = useId();
   const [text, setText] = useState("");
@@ -53,7 +37,7 @@ export function ChatWidget({ accountId }: { accountId: string }) {
   const launcher = useRef<HTMLButtonElement>(null);
   const log = useRef<HTMLDivElement>(null);
 
-  const setOpen = (value: boolean) => update(accountId, () => ({ open: value }));
+  const setOpen = (value: boolean) => setChat((current) => ({ ...current, open: value }));
 
   useEffect(() => { if (open) input.current?.focus({ preventScroll: true }); }, [open]);
   useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [chat, busy, open]);
@@ -63,19 +47,20 @@ export function ChatWidget({ accountId }: { accountId: string }) {
     function onKey(event: KeyboardEvent) {
       // A confirmation or form dialog handles its own Escape.
       if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
-      update(accountId, () => ({ open: false }));
+      setOpen(false);
       launcher.current?.focus();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [accountId, open]);
+  }, [open]);
 
   function close() {
     setOpen(false);
     launcher.current?.focus();
   }
   function add(message: Omit<Message, "id">, busyNow: boolean, product?: AssistantReply["product"]) {
-    update(accountId, (current) => ({
+    setChat((current) => ({
+      ...current,
       busy: busyNow,
       product: product ?? current.product,
       messages: [...current.messages, { ...message, id: (current.messages.at(-1)?.id ?? 0) + 1 }].slice(-40),
@@ -127,7 +112,7 @@ export function ChatWidget({ accountId }: { accountId: string }) {
               <strong>Trợ lý Sellens</strong>
               <small>Trả lời về cửa hàng và kết quả phân tích của bạn</small>
             </div>
-            <button type="button" className="icon-button" aria-label="Xóa cuộc trò chuyện" title="Xóa cuộc trò chuyện" disabled={busy} onClick={() => update(accountId, () => ({ ...start(accountId), open: true }))}>
+            <button type="button" className="icon-button" aria-label="Xóa cuộc trò chuyện" title="Xóa cuộc trò chuyện" disabled={busy} onClick={() => setChat({ ...start(), open: true })}>
               <Icon name="refresh" size={17} />
             </button>
             <button type="button" className="icon-button" aria-label="Đóng" onClick={close}>

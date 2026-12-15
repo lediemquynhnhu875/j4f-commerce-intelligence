@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import type {PoolClient} from 'pg';
 import type {Account} from '../auth';
-import {transaction} from '../db';
+import {transaction} from '../request-db';
 import {id} from '../validation';
 import {ownStore} from './stores';
 import {missing} from '../errors';

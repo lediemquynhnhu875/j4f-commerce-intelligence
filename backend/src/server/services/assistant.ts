@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 import type { Account } from "../auth";
-import { pool } from "../db";
+import { pool } from "../request-db";
 import { id } from "../validation";
 import { productAnalysis } from "./analyses";
 import { ownStore } from "./stores";

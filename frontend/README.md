@@ -24,7 +24,12 @@ variables. Sessions use the existing HttpOnly cookie proxy at /api/backend/*.
 
 ## Pages
 
-- Login: / and /login; real backend accounts only.
+- Login at / and /login uses real backend accounts. When the backend advertises
+  guest_enabled, the guest button opens one shared shop via the HttpOnly
+  cookie proxy. Each visitor gets a one-hour session with seller tools including
+  live analysis. Changes remain visible after logout. Visible guest pages check
+  for updates every ten seconds outside editing. Apply backend migrations
+  through 011 and configure GUEST_USER_ID only on the backend.
 - User: /user/overview, /user/products, /user/analysis, /user/suggestions.
 - Admin: /admin/overview, /admin/stores, /admin/accounts, /admin/monitor,
   and /admin/configuration.
@@ -40,11 +45,17 @@ The Next.js route `src/app/[role]/[page]/page.tsx` maps public URLs to screens:
   plural URLs `/user/products` and `/user/suggestions`.
 - `src/page/admin/` contains `overview.tsx`, `stores.tsx`, `accounts.tsx`,
   `monitor.tsx` and `configuration.tsx`.
-- `src/page/auth.tsx` checks the session and requested role before mounting a
-  screen. Backend authorization protects store data independently.
-- `src/components/layout/workspace-layout.tsx` renders the shared layout,
-  and `src/lib/workspace-pages.ts` holds menu labels and allowed route slugs.
-  Each page supplies its own description and API reads.
+- `src/app/[role]/layout.tsx` keeps the session check, header and sidebar
+  mounted across pages of the same role. `src/page/auth.tsx` verifies the
+  active account and role before showing the workspace on initial entry.
+  The backend authorizes every protected request independently.
+- `src/lib/use-live-session.ts` rechecks the session in the background on
+  focus or tab visibility. A protected 401 or a logout clears the workspace.
+  Login and logout send change signals across tabs without sharing tokens.
+  Account, role and guest-mode changes reset workspace state, including chat.
+- `src/components/layout/workspace-layout.tsx` renders the page heading and
+  actions. Pages load their own data and use `workspace-skeleton.tsx` for
+  pending content. `src/lib/workspace-pages.ts` holds labels and route slugs.
 
 ## Checks
 

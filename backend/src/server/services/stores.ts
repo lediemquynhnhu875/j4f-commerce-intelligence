@@ -1,4 +1,4 @@
-import { pool } from "../db";
+import { pool } from "../request-db";
 import type { Account } from "../auth";
 import type { StoreListSort } from "../validation";
 import { ApiError, missing } from "../errors";

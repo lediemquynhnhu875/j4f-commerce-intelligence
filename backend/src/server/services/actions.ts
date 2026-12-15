@@ -1,4 +1,4 @@
-import { pool, transaction } from "../db";
+import { pool, transaction } from "../request-db";
 import { type Account } from "../auth";
 import { ApiError, missing } from "../errors";
 import { insert } from "./catalog";

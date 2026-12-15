@@ -29,6 +29,7 @@ import {
 import { isInsufficient, metricLabels } from "@/lib/insufficient-data";
 import type { AnalysisWorkspace, ProductAnalysis } from "@/types/api";
 
+import { WorkspaceSkeleton } from "@/components/layout/workspace-skeleton";
 import { WorkspaceLayout } from "@/components/layout/workspace-layout";
 import { useWorkspaceData } from "@/lib/use-workspace-data";
 import {
@@ -245,9 +246,7 @@ function AnalysisEvidence({
     return current ? (
       <Empty title="Catalog chưa có sản phẩm" />
     ) : (
-      <Panel>
-        <p role="status">Đang tải phân tích…</p>
-      </Panel>
+      <WorkspaceSkeleton label="Đang tải phân tích…" variant="analysis" />
     );
   const input = analysis?.input_snapshot_json ?? {};
   const observed = input.quantity_sold ?? null,
@@ -460,9 +459,7 @@ function AnalysisEvidence({
           <ErrorPopup message={detailFailure.message} />
         </Panel>
       ) : !current || (historicalId && !analysis) ? (
-        <Panel>
-          <p role="status">Đang tải bằng chứng…</p>
-        </Panel>
+        <WorkspaceSkeleton label="Đang tải bằng chứng…" />
       ) : current.has_analysis === false ? (
         <Empty
           title="Sản phẩm đã chọn chưa có kết quả phân tích"
@@ -586,9 +583,9 @@ function AnalysisEvidence({
             }
           >
             {undecided && <ObservableSummary analysis={analysis} />}
-            <div className="table-card">
+            <div className="table-card responsive-kv-card">
               <div className="table-scroll">
-                <table aria-label="Bằng chứng theo từng yếu tố">
+                <table className="responsive-kv-table" aria-label="Bằng chứng theo từng yếu tố">
                   <thead>
                     <tr>
                       <th>YẾU TỐ</th>
@@ -607,18 +604,18 @@ function AnalysisEvidence({
                       );
                       return (
                         <tr key={index}>
-                          <td>
+                          <td className="responsive-kv-title">
                             {metricLabels[String(item.metric)] ??
                               String(item.metric)}
                           </td>
-                          <td>
+                          <td data-label="Hiện trạng">
                             {item.metric === "peer_quality"
                               ? `${quantity(item.peer_count)} sản phẩm`
                               : value(item.observed)}
                           </td>
-                          <td>{peerValue(item)}</td>
-                          <td>{value(item.difference)}</td>
-                          <td>
+                          <td data-label="Cơ sở đối chiếu">{peerValue(item)}</td>
+                          <td data-label="Chênh lệch">{value(item.difference)}</td>
+                          <td data-label="Hành động rà soát">
                             {actions.length ? (
                               <div className="evidence-review-actions">
                                 {actions.map((row) => (

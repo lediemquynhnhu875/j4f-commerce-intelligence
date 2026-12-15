@@ -32,7 +32,7 @@ export function Sidebar({
         />
       )}
       <aside className={`sidebar ${open ? "open" : ""}`}>
-        <Link href={`/${role}/overview`} className="logo-link">
+        <Link href={`/${role}/overview`} className="logo-link" onClick={onClose}>
           <Logo />
         </Link>
         <button

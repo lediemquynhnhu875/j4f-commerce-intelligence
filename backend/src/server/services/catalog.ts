@@ -1,4 +1,4 @@
-import { pool, transaction } from "../db";
+import { pool, transaction } from "../request-db";
 import { ApiError, missing } from "../errors";
 import { type Account, accountFields, accountDto, hashPassword } from "../auth";
 
@@ -19,7 +19,7 @@ export async function insert(
   return result.rows[0];
 }
 export async function update(
-  client: import("pg").PoolClient | import("pg").Pool,
+  client: Pick<import("pg").PoolClient, "query">,
   table: Table | "improvement_actions",
   recordId: string,
   data: Record<string, unknown>,

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
+import { LiveShell } from "@/components/live-shell";
 import { createContext, useContext, type ReactNode } from "react";
 import { ErrorPopup } from "@/components/popup";
 import { Logo } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { clearNotificationSession } from "@/lib/notifications";
-import { useLiveSession } from "@/lib/use-live-session";
+import { announceSessionChange, useLiveSession } from "@/lib/use-live-session";
 import type { Role } from "@/lib/workspace-pages";
 import type { Account } from "@/types/api";
 
@@ -25,11 +26,12 @@ export function useAuth() {
 export function Auth({ role, children }: { role: Role; children: ReactNode }) {
   const session = useLiveSession();
   const router = useRouter();
+  const page = useSelectedLayoutSegment() ?? "overview";
 
   async function logout() {
-    clearNotificationSession(session.account?.id);
     await api("auth/logout", { method: "POST" });
-    window.dispatchEvent(new Event("sellens-session-changed"));
+    clearNotificationSession(session.account?.id);
+    announceSessionChange("logout");
     router.replace("/login");
     router.refresh();
   }
@@ -42,7 +44,7 @@ export function Auth({ role, children }: { role: Role; children: ReactNode }) {
       </main>
     );
   }
-  if (!session.account) {
+  if (!session.account?.is_active) {
     return (
       <main className="access-screen">
         <Logo />
@@ -72,8 +74,13 @@ export function Auth({ role, children }: { role: Role; children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider key={session.account.id} value={{ account: session.account, logout }}>
-      {children}
+    <AuthContext.Provider
+      key={`${session.account.id}:${role}:${Boolean(session.account.is_guest)}`}
+      value={{ account: session.account, logout }}
+    >
+      <LiveShell account={session.account} page={page} onLogout={logout}>
+        {children}
+      </LiveShell>
     </AuthContext.Provider>
   );
 }

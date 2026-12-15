@@ -7,29 +7,31 @@ export function RecentAnalyses({ rows }: { rows: SystemSummary["recent"] }) {
       title="Hoạt động phân tích gần nhất"
       subtitle="Các đợt kết quả đã lưu theo cửa hàng. Tác vụ chạy trực tiếp đang chờ tích hợp ML."
     >
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>CỬA HÀNG</th>
-              <th>SỐ SẢN PHẨM</th>
-              <th>THỜI ĐIỂM</th>
-              <th>TRẠNG THÁI</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={`${row.store_id}-${index}`}>
-                <td>{row.store_name}</td>
-                <td>{row.product_count}</td>
-                <td>{new Date(row.completed_at).toLocaleString("vi-VN")}</td>
-                <td>
-                  <Badge tone="green">Đã lưu kết quả</Badge>
-                </td>
+      <div className="table-card responsive-kv-card">
+        <div className="table-scroll">
+          <table className="responsive-kv-table">
+            <thead>
+              <tr>
+                <th>CỬA HÀNG</th>
+                <th>SỐ SẢN PHẨM</th>
+                <th>THỜI ĐIỂM</th>
+                <th>TRẠNG THÁI</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => (
+                <tr key={`${row.store_id}-${index}`}>
+                  <td className="responsive-kv-title">{row.store_name}</td>
+                  <td data-label="Số sản phẩm">{row.product_count}</td>
+                  <td data-label="Thời điểm">{new Date(row.completed_at).toLocaleString("vi-VN")}</td>
+                  <td data-label="Trạng thái">
+                    <Badge tone="green">Đã lưu kết quả</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
       {!rows.length && (
         <Empty

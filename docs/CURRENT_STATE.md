@@ -1,6 +1,178 @@
 # Project State and Handoff
 
-Updated: 2026-12-11 (Asia/Saigon).
+Updated: 2026-12-15 (Asia/Saigon).
+
+## Responsive UI/UX Fixes Across User, Admin, and Auth Views - 2026-12-15
+
+Branch: `feature/frontend-product-layout`. Fixed mobile (`390px`, `427px`),
+tablet (`768px`), and small-laptop (`1073px`) layout defects.
+
+Changes:
+- [frontend/src/app/globals.css](../frontend/src/app/globals.css):
+  - Removed global `white-space: normal` on `.live-app-shell.user .button` that crushed
+    action CTAs into tall multi-line blocks inside narrow table cells and banners;
+    kept wrapping scoped to `.bulk-action-buttons`.
+  - Added `flex-wrap: wrap` on `.action-banner`/`.opportunity-banner` with
+    `white-space: nowrap; flex-shrink: 0` on banner buttons (full-width below `640px`).
+  - Added `display: grid` and `min-width: 0` to `.kanban.kanban-three` and moved
+    the single-column stack breakpoint to `@media (max-width: 1180px)` so Kanban
+    columns stack cleanly without horizontal clipping on tablet or small laptop widths.
+  - Restored `.notification-button` visibility on mobile (`<= 640px`) by truncating
+    `.store-pill > span` cleanly instead of hiding the bell.
+  - Added responsive stacked-card layouts at `<= 1120px` for `.overview-priority-card`
+    and `<= 720px` for `.responsive-kv-card` tables, plus tighter mobile OTP box sizing.
+  - Fixed mobile (`<= 640px`) `.catalog-filters .search-field` flex-basis height bug
+    (was `flex: 1 1 16rem` inside a column container, inflating to 256px tall), arranged
+    add/import buttons in a 2-column row, and prevented `<select>` intrinsic option width
+    from clipping panel bounds.
+- Added responsive table/card hooks and `data-label` attributes in
+  [overview.tsx](../frontend/src/page/user/overview.tsx),
+  [analysis.tsx](../frontend/src/page/user/analysis.tsx),
+  [recent-analyses.tsx](../frontend/src/components/admin/recent-analyses.tsx),
+  [stores.tsx](../frontend/src/page/admin/stores.tsx),
+  [accounts.tsx](../frontend/src/page/admin/accounts.tsx), and
+  [configuration.tsx](../frontend/src/page/admin/configuration.tsx).
+- Added [responsive.spec.ts](../frontend/tests/release/responsive.spec.ts)
+  covering mobile (`427x952`) and laptop (`1073x728`) layout invariants.
+
+Verification (post-edit):
+- `frontend`: `npm run lint`, `npx tsc --noEmit`, and `npm run build` pass.
+- Multi-viewport Playwright audit (`427x952`, `390x844`, `768x1024`, `1073x728`,
+  `1440x900` across `/login`, all 4 User pages, all 5 Admin pages, NotificationCenter,
+  ChatWidget, and Add Account/Product modals): 50/50 viewport-route checks passed
+  with 0 document/table overflow, 0 tall-input bugs, 0 clipped selects/panels,
+  0 right-clipped Kanban columns, and 0 crushed buttons.
+- `npx playwright test tests/release/responsive.spec.ts`: 1/1 passed.
+- Note: full baseline `npm run test:e2e` run before edits showed 3 pre-existing branch
+  failures unrelated to responsive CSS (`workflows.spec.ts:88` status option count,
+  `workflows.spec.ts:450` strict mode 2 `.audit-details > summary`, `workspace.spec.ts:345`
+  old overview catalog string).
+- `backend`: `npm test` passed (41/41).
+
+## F001 guest login recovery - 2026-12-15
+
+- The configured Neon database had an active seller template but lacked
+  migrations 010 and 011. The Windows checkout of 009 used CRLF and its
+  exact LF representation matched the recorded SHA-256. The migration
+  runner now checks both uniform Git line endings while rejecting content
+  changes. No existing migration or stored checksum was edited.
+- With the contributor's approval, ran backend npm run db:migrate against
+  the configured Neon database. Both 010 and 011 applied. Guest login now
+  reports GUEST_UNAVAILABLE with an operator log if demo objects are missing.
+- Backend typecheck and all 42 tests passed. Temporary PGlite checks covered
+  missing schema, migration 010 alone and the complete shared store flow.
+  Two independent local Chromium contexts using the local Next apps and
+  Neon signed in through the guest button and loaded overview (HTTP 200).
+  Logging out one left the other active. After both signed out, read-only
+  checks found one shared workspace and 541 copied products (531 visible,
+  10 archived). The source count remained 541.
+- No Git push or web deployment. Hosted frontend and backend still need
+  verification after deployment. This supersedes earlier local-only notes.
+
+## F001 shared seller demo - 2026-12-15
+
+- [ADR 0018](decisions/0018-shared-guest-store.md) supersedes per-visitor
+  copies. One persistent demo per configured template, individual one-hour
+  sessions and a ten-second revision check on visible guest pages.
+- Applied all migrations on temporary PGlite only. SQL and API regression
+  checks covered shared reads, edits, imports, archive, saved analyses, actions,
+  admin denial, template isolation, expiry, logout and returning visitors.
+  Two independent Chromium contexts used the local backend and oof-p25
+  model. The second saw the first guest's analysis without reloading and
+  stayed signed in after the first signed out.
+- Both production builds passed, as did backend typecheck and 41 tests,
+  frontend targeted ESLint and test typecheck, and 20 Playwright tests
+  across guest, navigation, overview images and analysis timeline. The
+  guest dialog test preserved unsaved input and refreshed after closing.
+- No hosted changes. Apply migrations through 011 before deploying backend
+  and frontend. Set GUEST_USER_ID to a public-safe template. Verify first
+  concurrent logins on hosted PostgreSQL and monitor demo storage growth.
+
+## F001 isolated seller trials - 2026-12-15 (superseded by ADR 0018)
+
+- Migration 010, auth, request-db and seller services now provision a separate
+  one-hour copy per guest. The frontend exposes normal seller controls and
+  explains the lifetime. See [ADR 0017](decisions/0017-isolated-guest-workspaces.md).
+- Both production builds, backend typecheck and 41 tests, frontend targeted
+  ESLint, test TypeScript and diff checks passed. All 19 Playwright cases in
+  guest, navigation, overview-images and analysis-timeline passed on a separate
+  local port. The mobile check now waits for the catalog's own loading region
+  and passed three repeat runs. The entire release suite was not rerun.
+- PGlite with migrations and synthetic data passed backend/tests/guest-workspaces.sql.
+  Two guest sessions and the template verified separate edits, imports, archive,
+  statistics, inference and action writes, denial of admin access, logout,
+  expiry and cleanup. An additional Chromium run used the real local Next
+  frontend, backend handler and FastAPI with the local oof-p25 bundle. A new
+  backpack returned HTTP 201 and performing_well only in the guest trial.
+- No live database changes, push or deployment. Before hosted acceptance, apply
+  migration 010, deploy the backend with GUEST_USER_ID pointing to a small
+  public-safe template and deploy the frontend. Measure real storage per trial
+  and concurrent usage on Neon. Expired copies are collected on later guest logins.
+
+## F005 demo overview thumbnails - 2026-12-15
+
+- The designated demo store prioritizes photos for the eight-row review panel
+  and can substitute rows for failed images. See [ADR 0016](decisions/0016-demo-overview-thumbnails.md).
+- Backend typecheck and 41 tests, frontend build, targeted ESLint, test TypeScript
+  and 10 Playwright cases (overview images, guest and navigation) passed.
+- Isolated PGlite checked demo vs ordinary ranking, missing photos, counts and
+  suggestions. With 383 open products, 60 warm queries per variant measured
+  median 5.46 ms before and 6.47 ms after. These local estimates exclude network,
+  image downloads and cold starts. Production timing and real image availability
+  remain unverified. Deploy backend and frontend together.
+
+## F001 shared workspace navigation - 2026-12-15
+
+- The frontend role layout now owns Auth and LiveShell. Same-role links keep
+  the header and sidebar mounted while workspace skeletons show pending data.
+  The session hook rechecks on focus and clears state on logout or a denied
+  session. The API client also signals protected 401s. Server-side permission
+  checks, the cookie mechanism and the database are unchanged by this task.
+- Frontend `npm.cmd run build`, ESLint on touched files and
+  `tsc --noEmit -p tests/tsconfig.json` passed. `npm.cmd run test:e2e`
+  passed 37/40 including all seven cases in `tests/release/navigation.spec.ts`.
+  The same three earlier failures remain in workflows.spec.ts (option count,
+  ambiguous audit selector) and workspace.spec.ts (old overview text).
+- A local production build with the backend handler and synthetic PGlite
+  records verified mobile guest login, one auth/me request across the four
+  seller pages, and logout across two tabs. Playwright also verified one
+  auth/me across all five admin pages and a new check after reload.
+- No hosted changes or live Neon tests. Check the first load and subsequent
+  page transitions on Vercel after deploying the frontend. Sleeping backend
+  instances can still delay API responses.
+
+## F001 original guest store access (superseded by ADR 0017) - 2026-12-15
+
+- Backend auth and API, login page, cookie proxy, seller controls and
+  [ADR 0015](decisions/0015-guest-store-access.md) add independent one-hour
+  guest sessions. The backend restricts guests to store reads, assistant and logout.
+- Local Next.js reads GUEST_USER_ID=2394. Enable only after confirming the
+  store and its exports can be public. Deploy the backend with that setting
+  and the frontend separately. No DB migration or production deploy was run.
+- Backend TypeScript and 41 tests, frontend production build, targeted ESLint
+  and diff checks passed. A temporary PGlite database with the migrations and
+  synthetic users exercised two sessions, role and suspension checks, read-only
+  enforcement, assistant, logout and password login. Chromium exercised the real
+  cookie proxy against the local handler, including a mobile guest login.
+- Playwright initially passed 29/33. The new guest test passed on rerun after
+  modeling the anonymous session check after logout. Three other tests still
+  expect older UI (eight status choices, one audit summary and old overview
+  copy). Live Neon and hosted acceptance remain unverified.
+
+## Revised Business Plan Exported to Competition Docs - 2026-12-14
+
+Documentation only (no application source, database, or ML code modified).
+
+Changes:
+- Added standalone [Sellens_Business_Plan_Hoan_Chinh.docx](competition/Sellens_Business_Plan_Hoan_Chinh.docx)
+  and updated [docs/competition/README.md](competition/README.md): 12-month SaaS
+  business plan covering positioning, ICP, 3-tier pricing + audit setup, GTM/marketing
+  playbook, onboarding/retention, 4-founder RACI/SOPs, risk matrix, and 3-scenario
+  financial projections.
+
+Verification:
+- Validated OOXML ZIP integrity (`testzip() is None`), XML parsing (`529` paragraphs,
+  `12` tables summing to `9866 dxa`), and `0` leftover raw Markdown tokens.
 
 ## Readable Suggestions and Store Assistant - 2026-12-11
 
@@ -1018,6 +1190,12 @@ session started clean, fetched remote refs and branched from `origin/main`.
 
 | Feature / task ID                                                                              | Owner                                  | Branch                   | Status                                                              | Dependencies / notes                                                                                                                         |
 | ---------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| F001 guest login recovery | Requesting contributor, Codex-assisted | feature/frontend-product-layout | Verified locally against Neon | Verify hosted web apps after deployment |
+| F001 shared demo | Requesting contributor, Codex-assisted | feature/frontend-product-layout | Neon migrated and local login verified | Deploy both web apps for hosted acceptance |
+| F001 guest seller workflows | Requesting contributor, Codex-assisted | feature/frontend-product-layout | Superseded by ADR 0018 | See F001 shared demo above |
+| F005 demo overview thumbnails | Requesting contributor, Codex-assisted | feature/frontend-product-layout | Implemented and checked locally | Verify demo thumbnails after backend and frontend deploy |
+| F001 shared workspace navigation | Requesting contributor, Codex-assisted | feature/frontend-product-layout | Implemented and checked locally | Verify navigation on the hosted frontend after deployment |
+| F001 guest access amendment | Requesting contributor, Codex-assisted | feature/frontend-product-layout | Implemented and checked locally | Superseded by private seller trials in ADR 0017 |
 | F002/T014 product archive amendment                                                            | Requesting contributor, Codex-assisted | refactor                 | Implemented and verified locally                                    | Apply migration 007 before backend deploy; deploy the catalog frontend                                                                       |
 | F004/T003, T006–T012 deployment-testing amendment                                              | Requesting contributor, Codex-assisted | refactor                 | Pilot implemented and verified locally                              | Deploy with the team's trusted artifact and run acceptance on Render, Vercel and Neon                                                        |
 | F005 overview and F007 Admin ranking statistics                                                | Requesting contributor, Codex-assisted | remove_demo              | Neon migration applied and application verified locally             | Deploy both applications and measure end-to-end latency                                                                                      |

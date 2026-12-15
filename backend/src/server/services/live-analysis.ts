@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { tokenHash, type Account } from "../auth";
-import { pool, transaction } from "../db";
+import { pool, transaction } from "../request-db";
 import { ApiError, missing } from "../errors";
 import { ruleTypes } from "../ml-sample";
 import { inferProduct, type InferenceProduct } from "../model-service";
@@ -119,7 +119,7 @@ export async function runProductAnalysis(actor: Account, productId: string, key:
     };
     const { rows: [run] } = await client.query<{ id: string }>(
       `INSERT INTO analysis_runs (run_key,source_sha256,selection_sha256,manifest_json,scored_at)
-        VALUES ($1,$2,$3,$4,now()) ON CONFLICT(run_key) DO NOTHING RETURNING id`,
+        VALUES ($1,$2,$3,$4,now()) ON CONFLICT(${actor.is_guest ? "trial_id," : ""}run_key) DO NOTHING RETURNING id`,
       [runKey, inputHash, hash(output), provenance],
     );
     if (!run) {

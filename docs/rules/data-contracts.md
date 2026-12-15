@@ -2,6 +2,24 @@
 
 This document is the initial interface between the data, ML, backend, and frontend workstreams. Column names may evolve, but changes must be reviewed by all affected owners.
 
+## Guest store sessions
+
+Following [ADR 0018](../decisions/0018-shared-guest-store.md), GET /api/v1/auth/providers
+adds a boolean `data.guest_enabled`. POST /api/v1/auth/guest takes no arguments.
+The backend alone selects an active reviewer with an active store. The response
+uses the login envelope with expires_in 3600. Both login and GET /api/v1/auth/me
+return `is_guest: true` on the guest account, with a blank email and role user.
+The proxy keeps the token in an HttpOnly cookie. The guest ID identifies
+one shared seller workspace per configured template. Migrations 010 and 011
+keep its products, categories, history, analyses, runs, actions and statistics
+in sellens_demo. Only the first login copies the template. All guests can
+modify and export the same data and use live inference. Admin access remains
+restricted. Logout and expiry revoke only the individual session.
+Guest GET /api/v1/auth/me includes guest_revision as a decimal string.
+GET /api/v1/auth/guest-revision returns data.revision for a guest, 403 for a
+regular account and 401 for an invalid session. Compare for equality only.
+Disabled or unavailable guest login returns 503 GUEST_UNAVAILABLE.
+
 ## Shared-catalog backend amendment
 
 The separately implemented backend follows the contributor's later shared-catalog
@@ -509,6 +527,11 @@ current date by default. Explicit analysis IDs select results within that range.
   `categories`, up to eight `priority` rows and up to four `suggestions`
   scoped to the authenticated active store. An account with no active store
   receives null summary and metrics and empty lists.
+  For the store configured by `GUEST_USER_ID`, both guest and owner views
+  prefer nonblank thumbnails, then descending priority score and analysis ID
+  ascending. An optional `priority_alternates` list contains up to eight more
+  photo candidates of the same shape for browser image failures. Other stores
+  keep score order and omit this field. Counts and ML data are unchanged.
 - Migration 005 backfills and installs triggers in the same transaction.
   Product, result and action changes and their counter changes commit or
   roll back together. The Admin store endpoint uses the same saved counts

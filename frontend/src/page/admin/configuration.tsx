@@ -61,27 +61,29 @@ function ModelVersions({ versions }: { versions: SystemSummary["versions"] }) {
           </Badge>
         }
       >
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>MÔ HÌNH</th>
-                <th>PIPELINE</th>
-                <th>TAXONOMY</th>
-                <th>SỬ DỤNG GẦN NHẤT</th>
-              </tr>
-            </thead>
-            <tbody>
-              {versions.map((version, index) => (
-                <tr key={index}>
-                  <td>{version.model_version ?? "Chưa ghi nhận"}</td>
-                  <td>{version.pipeline_version}</td>
-                  <td>{version.taxonomy_version ?? "Chưa ghi nhận"}</td>
-                  <td>{new Date(version.last_used).toLocaleString("vi-VN")}</td>
+        <div className="table-card responsive-kv-card">
+          <div className="table-scroll">
+            <table className="responsive-kv-table">
+              <thead>
+                <tr>
+                  <th>MÔ HÌNH</th>
+                  <th>PIPELINE</th>
+                  <th>TAXONOMY</th>
+                  <th>SỬ DỤNG GẦN NHẤT</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {versions.map((version, index) => (
+                  <tr key={index}>
+                    <td className="responsive-kv-title">{version.model_version ?? "Chưa ghi nhận"}</td>
+                    <td data-label="Pipeline">{version.pipeline_version}</td>
+                    <td data-label="Taxonomy">{version.taxonomy_version ?? "Chưa ghi nhận"}</td>
+                    <td data-label="Sử dụng gần nhất">{new Date(version.last_used).toLocaleString("vi-VN")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
         {!versions.length && <Empty title="Chưa ghi nhận phiên bản" />}
       </Panel>

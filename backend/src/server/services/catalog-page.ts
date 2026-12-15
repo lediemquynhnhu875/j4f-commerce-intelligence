@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { PoolClient } from 'pg';
-import { transaction } from '../db';
+import { transaction } from '../request-db';
 import { id, analysisStatuses } from '../validation';
 import { mlStatuses } from '../ml-sample';
 import type { Account } from '../auth';

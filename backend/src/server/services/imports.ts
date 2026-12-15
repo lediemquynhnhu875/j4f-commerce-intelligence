@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import type { Account } from "../auth";
-import { pool, transaction } from "../db";
+import { pool, transaction } from "../request-db";
 import { ApiError } from "../errors";
 import { insert, update } from "./catalog";
 import { ownStore } from "./stores";
@@ -115,7 +115,7 @@ export async function commitImport(items: unknown, actor: Account) {
       if (row.categoryName && !row.fields.category_id) {
         const code = `import_${createHash("sha256").update(normalizeKey(row.categoryName)).digest("hex").slice(0, 24)}`;
         const category = await client.query(
-          "INSERT INTO categories(code,name) VALUES($1,$2) ON CONFLICT(code) DO UPDATE SET code=EXCLUDED.code RETURNING id",
+          `INSERT INTO categories(code,name) VALUES($1,$2) ON CONFLICT(${actor.is_guest ? "trial_id," : ""}code) DO UPDATE SET code=EXCLUDED.code RETURNING id`,
           [code, row.categoryName],
         );
         row.fields.category_id = String(category.rows[0].id);

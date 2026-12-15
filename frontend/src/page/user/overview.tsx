@@ -2,6 +2,7 @@
 
 import { actionTitle } from "@/lib/guidance";
 import Link from "next/link";
+import { useState } from "react";
 import { StatusBadge } from "@/components/status-badge";
 import { analysisColor } from "@/lib/status-colors";
 import { Donut } from "@/components/charts/donut";
@@ -93,7 +94,20 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
     });
 
   const categories = overview?.categories ?? [];
-  const priority = overview?.priority ?? [];
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
+  const primary = overview.priority ?? [];
+  const alternates = overview.priority_alternates;
+  const candidates = [...primary, ...(alternates ?? [])];
+  const canShow = (row: StoreOverview["priority"][number]) =>
+    row.thumbnail_url?.trim() && !failedImages.has(row.thumbnail_url);
+  // Keep score order among usable thumbnails, then fill any gaps from the
+  // original selection. Only visible rows request their images.
+  const priority = alternates
+    ? [...candidates.filter(canShow), ...primary.filter((row) => !canShow(row))].slice(0, primary.length)
+    : primary;
+  function markFailed(url: string) {
+    setFailedImages((prev) => prev.has(url) ? prev : new Set(prev).add(url));
+  }
   const suggestions = overview?.suggestions ?? [];
   const healthyCount =
     (metrics?.status_counts?.performing_well ?? 0) +
@@ -266,7 +280,7 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
       )}
       <Panel
         title="Sản phẩm cần rà soát"
-        subtitle={`${reviewCount} sản phẩm · Tối đa 8 mục ưu tiên`}
+        subtitle={`${reviewCount} sản phẩm · Tối đa 8 mục${alternates ? " · Ưu tiên sản phẩm có ảnh" : " ưu tiên"}`}
         action={
           <Link className="text-link" href="/user/products">
             Xem danh mục <Icon name="arrow" size={16} />
@@ -279,9 +293,9 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
             description={null}
           />
         ) : (
-          <div className="table-card">
+          <div className="table-card overview-priority-card">
             <div className="table-scroll">
-              <table>
+              <table className="overview-priority-table">
                 <thead>
                   <tr>
                     <th>SẢN PHẨM</th>
@@ -293,20 +307,21 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
                 <tbody>
                   {priority.map((row) => (
                     <tr key={row.analysis_id}>
-                      <td>
+                      <td className="overview-priority-product">
                         <ProductIdentity
                           name={row.name}
                           href={`/user/analysis?product=${row.id}&analysis=${row.analysis_id}`}
-                          image={row.thumbnail_url}
+                          image={canShow(row) ? row.thumbnail_url : null}
+                          onImageError={alternates ? markFailed : undefined}
                           detail={row.classification ?? "Chưa phân loại"}
                           code={productCode(row)}
                         />
                       </td>
-                      <td>
+                      <td data-label="Tình trạng">
                         <StatusBadge status={row.status} />
                       </td>
-                      <td>
-                        <div style={{ display: "grid", gap: "4px" }}>
+                      <td data-label="Đã bán vs thị trường">
+                        <div className="overview-priority-sales">
                           <span style={{ fontWeight: 700, color: "#1e1b4b" }}>
                             {quantity(row.observed_sold)} đã bán{" "}
                             <span className="muted" style={{ fontWeight: 500 }}>
@@ -330,7 +345,7 @@ function OverviewContent({ overview }: { overview: StoreOverview }) {
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td className="overview-priority-action">
                         <Link
                           className="button primary small"
                           href={`/user/analysis?product=${row.id}&analysis=${row.analysis_id}`}

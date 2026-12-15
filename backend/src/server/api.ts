@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { allowedOrigins } from "./config";
-import { pool } from "./db";
+import { guestRequest, pool } from "./request-db";
 import { ApiError, missing } from "./errors";
 import {
   authenticate,
   accountDto,
   login,
+  guestUserId,
+  loginGuest,
   tokenHash,
   type Account,
 } from "./auth";
@@ -82,6 +84,9 @@ export const routes: Record<string, Route> = {
   "GET /api/v1/health": publicRoute(health),
   "GET /api/v1/ready": publicRoute(readiness),
   "POST /api/v1/auth/login": publicRoute(loginAccount),
+  "POST /api/v1/auth/guest": publicRoute(async () => ({
+    body: { data: await loginGuest() },
+  })),
   "GET /api/v1/auth/providers": publicRoute(authProviders),
   "GET /api/v1/auth/google/url": publicRoute(googleAuthUrl),
   "POST /api/v1/auth/google/callback": publicRoute(googleAuthCallback),
@@ -92,6 +97,10 @@ export const routes: Record<string, Route> = {
   "POST /api/v1/auth/password/verify-otp": publicRoute(forgotPasswordVerifyOtp),
   "POST /api/v1/auth/password/reset": publicRoute(resetPassword),
   "GET /api/v1/auth/me": userRoute(currentAccount),
+  "GET /api/v1/auth/guest-revision": userRoute(async ({ actor }) => {
+    if (!actor?.is_guest) throw new ApiError(403, "FORBIDDEN", "Guest access required");
+    return { body: { data: { revision: actor.guest_revision } } };
+  }),
   "POST /api/v1/auth/logout": userRoute(logoutAccount),
 
   "GET /api/v1/stores": userRoute(listStores),
@@ -210,7 +219,7 @@ async function loginAccount({ request }: Context): Promise<Outcome> {
   return { body: { data: await login(input.email, input.password) } };
 }
 async function authProviders(): Promise<Outcome> {
-  return { body: { data: authFlows.getAuthProviders() } };
+  return { body: { data: { ...authFlows.getAuthProviders(), guest_enabled: Boolean(guestUserId()) } } };
 }
 async function googleAuthUrl({ url }: Context): Promise<Outcome> {
   const mode = url.searchParams.get("mode") === "register" ? "register" : "login";
@@ -568,25 +577,30 @@ async function dispatch(request: Request, path: string[]): Promise<Outcome> {
       : await authenticate(request, access === "admin");
   if (actor?.role === "admin" && ["products", "categories", "analyses", "analysis-results", "actions", "workspace", "analysis-workspace"].includes(path[0]))
     throw new ApiError(403, "STORE_DATA_PRIVATE", "Dữ liệu chi tiết thuộc quyền truy cập của chủ cửa hàng.");
-  const params = selected?.params ?? fallback.params;
-  if (params.id) parse(id, params.id);
-  if (actor && params.id) {
-    const resource=path[0] === "analysis-results" ? "analyses" : path[0];
-    if (["products","categories","analyses","actions"].includes(resource))
-      await stores.assertRecord(actor,resource as "products"|"categories"|"analyses"|"actions",params.id);
-  }
-  if (!selected)
-    throw new ApiError(
-      405,
-      "METHOD_NOT_ALLOWED",
-      "Method not allowed for this resource",
-    );
-  return selected.route.handler({
-    request,
-    url: new URL(request.url),
-    params,
-    actor,
-  });
+  const run = async () => {
+    const params = selected?.params ?? fallback.params;
+    if (params.id) parse(id, params.id);
+    if (actor && params.id) {
+      const resource=path[0] === "analysis-results" ? "analyses" : path[0];
+      if (["products","categories","analyses","actions"].includes(resource))
+        await stores.assertRecord(actor,resource as "products"|"categories"|"analyses"|"actions",params.id);
+    }
+    if (!selected)
+      throw new ApiError(
+        405,
+        "METHOD_NOT_ALLOWED",
+        "Method not allowed for this resource",
+      );
+    return selected.route.handler({
+      request,
+      url: new URL(request.url),
+      params,
+      actor,
+    });
+  };
+  if (actor?.is_guest && path[0] !== "auth")
+    return guestRequest(actor.id, selected?.route.handler === analyzeProduct, run);
+  return run();
 }
 export async function handle(request: Request, path: string[]) {
   const requestId = randomUUID();

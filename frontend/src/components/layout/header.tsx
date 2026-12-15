@@ -67,7 +67,7 @@ export function Header({
         <div className="profile">
           <div>
             <strong>{account.full_name}</strong>
-            <small>{role === "admin" ? "Quản trị viên" : "Chủ cửa hàng"}</small>
+            <small>{account.is_guest ? "Khách · Demo chung" : role === "admin" ? "Quản trị viên" : "Chủ cửa hàng"}</small>
           </div>
           <span className="avatar">{initials}</span>
         </div>
